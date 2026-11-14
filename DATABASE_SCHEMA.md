@@ -43,12 +43,12 @@ Tất cả các tài khoản dưới đây đều có mật khẩu: **`123456`**
 - `gv_thuan` - ThS. Phạm Đức Thuận
 
 ### Sinh viên:
-- `sv_giang` - Nguyễn Trường Giang (Lớp: D21CQCN01-B)
-- `sv_huy` - Trần Quang Huy (Lớp: D21CQCN01-B)
-- `sv_ngoc` - Lê Bảo Ngọc (Lớp: D21CQCN02-B)
-- `sv_thuan` - Phạm Đức Thuận (Lớp: D21CQCN02-B)
-- `sv_nam` - Nguyễn Văn Nam (Lớp: D21CQCN01-B)
-- `sv_hoa` - Trần Thị Hoa (Lớp: D21CQCN02-B)
+- `sv_giang` - Nguyễn Trường Giang (Lớp: 23CN1)
+- `sv_huy` - Trần Quang Huy (Lớp: 23CN1)
+- `sv_ngoc` - Lê Bảo Ngọc (Lớp: 23CN2)
+- `sv_thuan` - Phạm Đức Thuận (Lớp: 23CN2)
+- `sv_nam` - Nguyễn Văn Nam (Lớp: 23CN1)
+- `sv_hoa` - Trần Thị Hoa (Lớp: 23CN2)
 
 ---
 
