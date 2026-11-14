@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.server.lb;
+package vn.edu.hau.exam.server.lb;
 
-import vn.edu.ptit.exam.common.dto.ExamTicket;
+import vn.edu.hau.exam.common.dto.ExamTicket;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,15 +1,15 @@
-package vn.edu.ptit.exam.server.lb;
+package vn.edu.hau.exam.server.lb;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.dto.ExamTicket;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.HmacUtil;
-import vn.edu.ptit.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.dto.ExamTicket;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.HmacUtil;
+import vn.edu.hau.exam.common.util.JsonUtil;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;

@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.ui.util;
+package vn.edu.hau.exam.ui.util;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

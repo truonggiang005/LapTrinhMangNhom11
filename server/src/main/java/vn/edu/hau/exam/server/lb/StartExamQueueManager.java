@@ -1,10 +1,10 @@
-package vn.edu.ptit.exam.server.lb;
+package vn.edu.hau.exam.server.lb;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.JsonUtil;
 
 import java.io.BufferedWriter;
 import java.io.IOException;

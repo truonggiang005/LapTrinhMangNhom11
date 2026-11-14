@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.client.event;
+package vn.edu.hau.exam.client.event;
 
 /**
  * Adapter class implementing {@link ExamClientListener} with empty methods.

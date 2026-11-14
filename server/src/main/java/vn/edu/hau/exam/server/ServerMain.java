@@ -1,8 +1,8 @@
-package vn.edu.ptit.exam.server;
+package vn.edu.hau.exam.server;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.server.net.ExamServer;
+import vn.edu.hau.exam.server.net.ExamServer;
 
 /**
  * Entry point for starting an ExamServer instance.

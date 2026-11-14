@@ -1,14 +1,14 @@
-package vn.edu.ptit.exam.ui.view;
+package vn.edu.hau.exam.ui.view;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.client.ExamClient;
-import vn.edu.ptit.exam.common.dto.AuthToken;
-import vn.edu.ptit.exam.ui.util.UITheme;
-import vn.edu.ptit.exam.ui.view.admin.AdminMainFrame;
-import vn.edu.ptit.exam.ui.view.lecturer.LecturerMainFrame;
-import vn.edu.ptit.exam.ui.view.student.StudentMainFrame;
+import vn.edu.hau.exam.client.ExamClient;
+import vn.edu.hau.exam.common.dto.AuthToken;
+import vn.edu.hau.exam.ui.util.UITheme;
+import vn.edu.hau.exam.ui.view.admin.AdminMainFrame;
+import vn.edu.hau.exam.ui.view.lecturer.LecturerMainFrame;
+import vn.edu.hau.exam.ui.view.student.StudentMainFrame;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -223,6 +223,19 @@ public class LoginFrame extends JFrame {
         if (role == null || role.isBlank()) {
             if (client.getCurrentToken() != null && client.getCurrentToken().getRole() != null) {
                 role = client.getCurrentToken().getRole().name();
+            }
+        }
+        if (role == null || role.isBlank()) {
+            String token = client.getSessionToken();
+            if (token != null && token.contains(".")) {
+                try {
+                    String[] parts = token.split("\\.");
+                    byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[0]);
+                    com.fasterxml.jackson.databind.JsonNode tokenNode = vn.edu.hau.exam.common.util.JsonUtil.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+                    if (tokenNode.has("role")) {
+                        role = tokenNode.get("role").asText();
+                    }
+                } catch (Exception ignored) {}
             }
         }
 

@@ -1,7 +1,7 @@
-package vn.edu.ptit.exam.common.util;
+package vn.edu.hau.exam.common.util;
 
-import vn.edu.ptit.exam.common.dto.AuthToken;
-import vn.edu.ptit.exam.common.dto.ExamTicket;
+import vn.edu.hau.exam.common.dto.AuthToken;
+import vn.edu.hau.exam.common.dto.ExamTicket;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;

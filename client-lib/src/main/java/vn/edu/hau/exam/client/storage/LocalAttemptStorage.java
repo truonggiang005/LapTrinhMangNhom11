@@ -1,8 +1,8 @@
-package vn.edu.ptit.exam.client.storage;
+package vn.edu.hau.exam.client.storage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.common.util.JsonUtil;
 
 import java.io.File;
 import java.io.IOException;

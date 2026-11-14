@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.server.lb;
+package vn.edu.hau.exam.server.lb;
 
 public enum AlgorithmType {
     ROUND_ROBIN,

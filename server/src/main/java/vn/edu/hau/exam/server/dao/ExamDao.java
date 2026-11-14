@@ -1,15 +1,15 @@
-package vn.edu.ptit.exam.server.dao;
+package vn.edu.hau.exam.server.dao;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.dto.*;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
-import vn.edu.ptit.exam.server.exception.ExamServerException;
-import vn.edu.ptit.exam.server.sync.SyncLogWriter;
-import vn.edu.ptit.exam.server.sync.SyncPeerStateDao;
-import vn.edu.ptit.exam.server.sync.model.SyncPeerStatus;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.dto.*;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.exception.ExamServerException;
+import vn.edu.hau.exam.server.sync.SyncLogWriter;
+import vn.edu.hau.exam.server.sync.SyncPeerStateDao;
+import vn.edu.hau.exam.server.sync.model.SyncPeerStatus;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

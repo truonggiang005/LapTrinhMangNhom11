@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.client;
+package vn.edu.hau.exam.client;
 
-import vn.edu.ptit.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.ErrorCode;
 
 /**
  * Exception thrown when the Exam Server or Load Balancer returns an error status code.

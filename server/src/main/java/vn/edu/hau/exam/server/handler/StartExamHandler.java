@@ -1,21 +1,21 @@
-package vn.edu.ptit.exam.server.handler;
+package vn.edu.hau.exam.server.handler;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.dto.*;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.enums.UserRole;
-import vn.edu.ptit.exam.common.model.Attempt;
-import vn.edu.ptit.exam.common.model.Question;
-import vn.edu.ptit.exam.common.util.HmacUtil;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.dao.AttemptDao;
-import vn.edu.ptit.exam.server.dao.QuestionDao;
-import vn.edu.ptit.exam.server.net.SocketContext;
-import vn.edu.ptit.exam.server.service.ExamEngine;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.dto.*;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.enums.UserRole;
+import vn.edu.hau.exam.common.model.Attempt;
+import vn.edu.hau.exam.common.model.Question;
+import vn.edu.hau.exam.common.util.HmacUtil;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.dao.AttemptDao;
+import vn.edu.hau.exam.server.dao.QuestionDao;
+import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.service.ExamEngine;
 
 import java.security.SecureRandom;
 import java.sql.Timestamp;

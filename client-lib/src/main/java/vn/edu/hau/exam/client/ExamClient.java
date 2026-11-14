@@ -1,40 +1,40 @@
-package vn.edu.ptit.exam.client;
+package vn.edu.hau.exam.client;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.client.cache.ExamsPageCache;
-import vn.edu.ptit.exam.client.event.ExamClientListener;
-import vn.edu.ptit.exam.client.net.SocketConnection;
-import vn.edu.ptit.exam.client.storage.LocalAttemptData;
-import vn.edu.ptit.exam.client.storage.LocalAttemptStorage;
-import vn.edu.ptit.exam.common.dto.AnswerItemDto;
-import vn.edu.ptit.exam.common.dto.AuthToken;
-import vn.edu.ptit.exam.common.dto.BatchUserResultDto;
-import vn.edu.ptit.exam.common.dto.CreateExamRequest;
-import vn.edu.ptit.exam.common.dto.ExamDto;
-import vn.edu.ptit.exam.common.dto.ExamListResponse;
-import vn.edu.ptit.exam.common.dto.ExamMonitorDto;
-import vn.edu.ptit.exam.common.dto.ExamReadinessDto;
-import vn.edu.ptit.exam.common.dto.ExamStatsDto;
-import vn.edu.ptit.exam.common.dto.HistoryListResponse;
-import vn.edu.ptit.exam.common.dto.LogQueryResponse;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.dto.PageResponse;
-import vn.edu.ptit.exam.common.dto.QuestionDto;
-import vn.edu.ptit.exam.common.dto.QuestionListResponse;
-import vn.edu.ptit.exam.common.dto.RetakeRequestDto;
-import vn.edu.ptit.exam.common.dto.SaveAnswersResponse;
-import vn.edu.ptit.exam.common.dto.ScoreItemDto;
-import vn.edu.ptit.exam.common.dto.ScoreListResponse;
-import vn.edu.ptit.exam.common.dto.StartExamResponse;
-import vn.edu.ptit.exam.common.dto.UserListResponse;
-import vn.edu.ptit.exam.common.dto.SubmitResultDto;
-import vn.edu.ptit.exam.common.dto.UserDto;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.client.cache.ExamsPageCache;
+import vn.edu.hau.exam.client.event.ExamClientListener;
+import vn.edu.hau.exam.client.net.SocketConnection;
+import vn.edu.hau.exam.client.storage.LocalAttemptData;
+import vn.edu.hau.exam.client.storage.LocalAttemptStorage;
+import vn.edu.hau.exam.common.dto.AnswerItemDto;
+import vn.edu.hau.exam.common.dto.AuthToken;
+import vn.edu.hau.exam.common.dto.BatchUserResultDto;
+import vn.edu.hau.exam.common.dto.CreateExamRequest;
+import vn.edu.hau.exam.common.dto.ExamDto;
+import vn.edu.hau.exam.common.dto.ExamListResponse;
+import vn.edu.hau.exam.common.dto.ExamMonitorDto;
+import vn.edu.hau.exam.common.dto.ExamReadinessDto;
+import vn.edu.hau.exam.common.dto.ExamStatsDto;
+import vn.edu.hau.exam.common.dto.HistoryListResponse;
+import vn.edu.hau.exam.common.dto.LogQueryResponse;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.dto.PageResponse;
+import vn.edu.hau.exam.common.dto.QuestionDto;
+import vn.edu.hau.exam.common.dto.QuestionListResponse;
+import vn.edu.hau.exam.common.dto.RetakeRequestDto;
+import vn.edu.hau.exam.common.dto.SaveAnswersResponse;
+import vn.edu.hau.exam.common.dto.ScoreItemDto;
+import vn.edu.hau.exam.common.dto.ScoreListResponse;
+import vn.edu.hau.exam.common.dto.StartExamResponse;
+import vn.edu.hau.exam.common.dto.UserListResponse;
+import vn.edu.hau.exam.common.dto.SubmitResultDto;
+import vn.edu.hau.exam.common.dto.UserDto;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.JsonUtil;
 
 import java.io.IOException;
 import java.time.LocalTime;
@@ -495,13 +495,38 @@ public class ExamClient {
                     String uName = node.has("username") ? node.get("username").asText() : username;
                     String fName = this.currentFullName != null ? this.currentFullName : "";
                     String rStr = this.currentRole != null ? this.currentRole : "STUDENT";
-                    vn.edu.ptit.exam.common.enums.UserRole uRole;
+                    vn.edu.hau.exam.common.enums.UserRole uRole;
                     try {
-                        uRole = vn.edu.ptit.exam.common.enums.UserRole.valueOf(rStr.toUpperCase());
+                        uRole = vn.edu.hau.exam.common.enums.UserRole.valueOf(rStr.toUpperCase());
                     } catch (Exception e) {
-                        uRole = vn.edu.ptit.exam.common.enums.UserRole.STUDENT;
+                        uRole = vn.edu.hau.exam.common.enums.UserRole.STUDENT;
                     }
                     this.currentToken = new AuthToken(uId, uName, fName, uRole, System.currentTimeMillis(), System.currentTimeMillis() + 14400000L);
+                } catch (Exception ignored) {
+                }
+            }
+            if ((this.currentRole == null || this.currentRole.isBlank()) && this.sessionToken != null) {
+                try {
+                    String[] parts = this.sessionToken.split("\\.");
+                    if (parts.length > 0) {
+                        byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[0]);
+                        JsonNode tokenNode = JsonUtil.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+                        if (tokenNode.has("role")) this.currentRole = tokenNode.get("role").asText();
+                        if (tokenNode.has("fullName")) this.currentFullName = tokenNode.get("fullName").asText();
+                        if (this.currentToken == null) {
+                            String uId = tokenNode.has("userId") ? tokenNode.get("userId").asText() : "";
+                            String uName = tokenNode.has("username") ? tokenNode.get("username").asText() : username;
+                            String fName = this.currentFullName != null ? this.currentFullName : "";
+                            String rStr = this.currentRole != null ? this.currentRole : "STUDENT";
+                            vn.edu.hau.exam.common.enums.UserRole uRole;
+                            try {
+                                uRole = vn.edu.hau.exam.common.enums.UserRole.valueOf(rStr.toUpperCase());
+                            } catch (Exception e) {
+                                uRole = vn.edu.hau.exam.common.enums.UserRole.STUDENT;
+                            }
+                            this.currentToken = new AuthToken(uId, uName, fName, uRole, System.currentTimeMillis(), System.currentTimeMillis() + 14400000L);
+                        }
+                    }
                 } catch (Exception ignored) {
                 }
             }

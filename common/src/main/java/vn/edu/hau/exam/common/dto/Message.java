@@ -1,8 +1,8 @@
-package vn.edu.ptit.exam.common.dto;
+package vn.edu.hau.exam.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
 
 /**
  * Standard protocol message DTO according to Section 1.2 of the specification.

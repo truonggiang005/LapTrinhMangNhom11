@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.common.enums;
+package vn.edu.hau.exam.common.enums;
 
 /**
  * Standard error codes according to Section 14.2 of the specification.

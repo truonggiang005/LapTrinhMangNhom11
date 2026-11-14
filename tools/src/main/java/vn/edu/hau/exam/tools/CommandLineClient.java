@@ -1,9 +1,9 @@
-package vn.edu.ptit.exam.tools;
+package vn.edu.hau.exam.tools;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.JsonUtil;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;

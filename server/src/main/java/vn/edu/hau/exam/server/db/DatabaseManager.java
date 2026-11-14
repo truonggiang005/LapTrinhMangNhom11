@@ -1,10 +1,10 @@
-package vn.edu.ptit.exam.server.db;
+package vn.edu.hau.exam.server.db;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
+import vn.edu.hau.exam.common.config.Config;
 
 import java.sql.Connection;
 import java.sql.SQLException;

@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.common.dto;
+package vn.edu.hau.exam.common.dto;
 
-import vn.edu.ptit.exam.common.enums.UserRole;
+import vn.edu.hau.exam.common.enums.UserRole;
 
 /**
  * Representation of the authentication token payload.

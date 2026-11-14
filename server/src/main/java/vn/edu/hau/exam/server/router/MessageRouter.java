@@ -1,12 +1,12 @@
-package vn.edu.ptit.exam.server.router;
+package vn.edu.hau.exam.server.router;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.server.handler.MessageHandler;
-import vn.edu.ptit.exam.server.net.SocketContext;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.server.handler.MessageHandler;
+import vn.edu.hau.exam.server.net.SocketContext;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

@@ -1,12 +1,12 @@
-package vn.edu.ptit.exam.server.sync;
+package vn.edu.hau.exam.server.sync;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.sync.model.SyncLogEntry;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.sync.model.SyncLogEntry;
 
 import java.io.*;
 import java.net.InetSocketAddress;

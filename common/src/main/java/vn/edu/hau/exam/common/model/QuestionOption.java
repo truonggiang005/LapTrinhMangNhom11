@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.common.model;
+package vn.edu.hau.exam.common.model;
 
 public class QuestionOption {
 

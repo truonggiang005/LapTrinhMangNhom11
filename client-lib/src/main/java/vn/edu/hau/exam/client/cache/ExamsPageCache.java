@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.client.cache;
+package vn.edu.hau.exam.client.cache;
 
-import vn.edu.ptit.exam.common.dto.ExamListResponse;
+import vn.edu.hau.exam.common.dto.ExamListResponse;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

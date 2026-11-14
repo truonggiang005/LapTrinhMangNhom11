@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.common.util;
+package vn.edu.hau.exam.common.util;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;

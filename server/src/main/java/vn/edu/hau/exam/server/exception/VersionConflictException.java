@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.server.exception;
+package vn.edu.hau.exam.server.exception;
 
-import vn.edu.ptit.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.ErrorCode;
 
 public class VersionConflictException extends ExamServerException {
 

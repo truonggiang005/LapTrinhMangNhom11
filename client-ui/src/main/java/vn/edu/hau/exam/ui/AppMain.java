@@ -1,10 +1,10 @@
-package vn.edu.ptit.exam.ui;
+package vn.edu.hau.exam.ui;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.client.ExamClient;
-import vn.edu.ptit.exam.ui.util.UITheme;
-import vn.edu.ptit.exam.ui.view.LoginFrame;
+import vn.edu.hau.exam.client.ExamClient;
+import vn.edu.hau.exam.ui.util.UITheme;
+import vn.edu.hau.exam.ui.view.LoginFrame;
 
 import javax.swing.*;
 

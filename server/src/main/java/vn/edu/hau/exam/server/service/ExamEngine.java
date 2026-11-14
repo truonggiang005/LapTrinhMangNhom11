@@ -1,10 +1,10 @@
-package vn.edu.ptit.exam.server.service;
+package vn.edu.hau.exam.server.service;
 
-import vn.edu.ptit.exam.common.dto.AnswerItemDto;
-import vn.edu.ptit.exam.common.dto.OptionDto;
-import vn.edu.ptit.exam.common.dto.QuestionDto;
-import vn.edu.ptit.exam.common.model.Question;
-import vn.edu.ptit.exam.common.model.QuestionOption;
+import vn.edu.hau.exam.common.dto.AnswerItemDto;
+import vn.edu.hau.exam.common.dto.OptionDto;
+import vn.edu.hau.exam.common.dto.QuestionDto;
+import vn.edu.hau.exam.common.model.Question;
+import vn.edu.hau.exam.common.model.QuestionOption;
 
 import java.util.*;
 

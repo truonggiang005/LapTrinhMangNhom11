@@ -1,10 +1,10 @@
-package vn.edu.ptit.exam.server.dao;
+package vn.edu.hau.exam.server.dao;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.dto.AnswerItemDto;
-import vn.edu.ptit.exam.common.model.Attempt;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.common.dto.AnswerItemDto;
+import vn.edu.hau.exam.common.model.Attempt;
+import vn.edu.hau.exam.server.db.DatabaseManager;
 
 import java.sql.*;
 import java.util.*;

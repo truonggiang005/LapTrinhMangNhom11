@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.server.sync.model;
+package vn.edu.hau.exam.server.sync.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;

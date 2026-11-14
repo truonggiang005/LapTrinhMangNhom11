@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.server.lb;
+package vn.edu.hau.exam.server.lb;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 

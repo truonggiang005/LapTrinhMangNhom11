@@ -1,15 +1,15 @@
-package vn.edu.ptit.exam.server.net;
+package vn.edu.hau.exam.server.net;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.model.Attempt;
-import vn.edu.ptit.exam.server.dao.*;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
-import vn.edu.ptit.exam.server.handler.*;
-import vn.edu.ptit.exam.server.lb.LoadBalancer;
-import vn.edu.ptit.exam.server.router.MessageRouter;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.model.Attempt;
+import vn.edu.hau.exam.server.dao.*;
+import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.handler.*;
+import vn.edu.hau.exam.server.lb.LoadBalancer;
+import vn.edu.hau.exam.server.router.MessageRouter;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -68,7 +68,7 @@ public class ExamServer {
     private final Set<String> downServerIds = ConcurrentHashMap.newKeySet();
 
     // Synchronization manager
-    private vn.edu.ptit.exam.server.sync.SyncManager syncManager;
+    private vn.edu.hau.exam.server.sync.SyncManager syncManager;
 
     public ExamServer(int serverIndex) {
         this.serverIndex = serverIndex;
@@ -97,7 +97,7 @@ public class ExamServer {
 
         // Start Synchronization Manager
         try {
-            this.syncManager = new vn.edu.ptit.exam.server.sync.SyncManager(serverIndex, serverId, dbManager, syncLogDao.getWriter());
+            this.syncManager = new vn.edu.hau.exam.server.sync.SyncManager(serverIndex, serverId, dbManager, syncLogDao.getWriter());
             this.syncManager.start();
         } catch (Exception e) {
             log.error("Failed to start SyncManager on {}: {}", serverId, e.getMessage(), e);
@@ -338,7 +338,7 @@ public class ExamServer {
         return loadBalancer;
     }
 
-    public vn.edu.ptit.exam.server.sync.SyncManager getSyncManager() {
+    public vn.edu.hau.exam.server.sync.SyncManager getSyncManager() {
         return syncManager;
     }
 

@@ -1,8 +1,8 @@
-package vn.edu.ptit.exam.server.sync;
+package vn.edu.hau.exam.server.sync;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.server.sync.model.SyncLogEntry;
+import vn.edu.hau.exam.server.sync.model.SyncLogEntry;
 
 import java.util.*;
 import java.util.concurrent.*;
@@ -80,7 +80,7 @@ public class SyncSender {
                 }
 
                 // Query last acked sequence for this peer
-                Map<String, vn.edu.ptit.exam.server.sync.model.SyncPeerStatus> states = syncPeerStateDao.getAllPeerStates();
+                Map<String, vn.edu.hau.exam.server.sync.model.SyncPeerStatus> states = syncPeerStateDao.getAllPeerStates();
                 long lastAckedSeq = 0L;
                 if (states.containsKey(peerId)) {
                     lastAckedSeq = states.get(peerId).getLastAckedSeq();

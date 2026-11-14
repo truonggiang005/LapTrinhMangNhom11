@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.common.dto;
+package vn.edu.hau.exam.common.dto;
 
 import java.util.List;
 

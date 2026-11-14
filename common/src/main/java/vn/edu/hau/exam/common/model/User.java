@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.common.model;
+package vn.edu.hau.exam.common.model;
 
-import vn.edu.ptit.exam.common.enums.UserRole;
+import vn.edu.hau.exam.common.enums.UserRole;
 
 import java.sql.Timestamp;
 

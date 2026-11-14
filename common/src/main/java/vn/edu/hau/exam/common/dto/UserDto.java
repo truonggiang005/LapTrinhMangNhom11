@@ -1,7 +1,7 @@
-package vn.edu.ptit.exam.common.dto;
+package vn.edu.hau.exam.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import vn.edu.ptit.exam.common.enums.UserRole;
+import vn.edu.hau.exam.common.enums.UserRole;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class UserDto {

@@ -1,7 +1,7 @@
-package vn.edu.ptit.exam.client.storage;
+package vn.edu.hau.exam.client.storage;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import vn.edu.ptit.exam.common.dto.AnswerItemDto;
+import vn.edu.hau.exam.common.dto.AnswerItemDto;
 
 import java.util.HashMap;
 import java.util.Map;

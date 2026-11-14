@@ -1,13 +1,13 @@
-package vn.edu.ptit.exam.ui.view.lecturer;
+package vn.edu.hau.exam.ui.view.lecturer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.client.ExamClient;
-import vn.edu.ptit.exam.common.dto.*;
-import vn.edu.ptit.exam.ui.util.SubjectManager;
-import vn.edu.ptit.exam.ui.util.SubjectManager.SubjectItem;
-import vn.edu.ptit.exam.ui.util.UITheme;
-import vn.edu.ptit.exam.ui.view.LoginFrame;
+import vn.edu.hau.exam.client.ExamClient;
+import vn.edu.hau.exam.common.dto.*;
+import vn.edu.hau.exam.ui.util.SubjectManager;
+import vn.edu.hau.exam.ui.util.SubjectManager.SubjectItem;
+import vn.edu.hau.exam.ui.util.UITheme;
+import vn.edu.hau.exam.ui.view.LoginFrame;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

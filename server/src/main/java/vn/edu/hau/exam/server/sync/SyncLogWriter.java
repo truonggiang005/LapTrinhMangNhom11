@@ -1,9 +1,9 @@
-package vn.edu.ptit.exam.server.sync;
+package vn.edu.hau.exam.server.sync;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.db.DatabaseManager;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

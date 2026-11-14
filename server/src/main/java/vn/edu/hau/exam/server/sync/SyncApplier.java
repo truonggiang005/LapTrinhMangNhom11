@@ -1,13 +1,13 @@
-package vn.edu.ptit.exam.server.sync;
+package vn.edu.hau.exam.server.sync;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.dto.AnswerItemDto;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
-import vn.edu.ptit.exam.server.sync.model.SyncLogEntry;
+import vn.edu.hau.exam.common.dto.AnswerItemDto;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.sync.model.SyncLogEntry;
 
 import java.sql.*;
 import java.util.*;

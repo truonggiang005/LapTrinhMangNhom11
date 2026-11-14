@@ -1,9 +1,9 @@
-package vn.edu.ptit.exam.server.dao;
+package vn.edu.hau.exam.server.dao;
 
-import vn.edu.ptit.exam.common.dto.LogEntryDto;
-import vn.edu.ptit.exam.common.dto.LogQueryResponse;
-import vn.edu.ptit.exam.server.db.DatabaseManager;
-import vn.edu.ptit.exam.server.sync.SyncLogWriter;
+import vn.edu.hau.exam.common.dto.LogEntryDto;
+import vn.edu.hau.exam.common.dto.LogQueryResponse;
+import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
 import java.sql.*;
 import java.util.ArrayList;

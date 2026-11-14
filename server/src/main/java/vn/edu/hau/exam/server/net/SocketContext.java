@@ -1,6 +1,6 @@
-package vn.edu.ptit.exam.server.net;
+package vn.edu.hau.exam.server.net;
 
-import vn.edu.ptit.exam.common.dto.AuthToken;
+import vn.edu.hau.exam.common.dto.AuthToken;
 
 import java.net.Socket;
 

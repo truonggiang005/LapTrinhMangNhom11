@@ -1,4 +1,4 @@
-package vn.edu.ptit.exam.client.event;
+package vn.edu.hau.exam.client.event;
 
 /**
  * Event listener interface for UI integration.

@@ -1,11 +1,11 @@
-package vn.edu.ptit.exam.server.handler;
+package vn.edu.hau.exam.server.handler;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.net.ExamServer;
-import vn.edu.ptit.exam.server.net.SocketContext;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.net.ExamServer;
+import vn.edu.hau.exam.server.net.SocketContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;

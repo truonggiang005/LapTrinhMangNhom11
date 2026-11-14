@@ -1,22 +1,22 @@
-package vn.edu.ptit.exam.server.handler;
+package vn.edu.hau.exam.server.handler;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.ptit.exam.common.config.Config;
-import vn.edu.ptit.exam.common.dto.AuthToken;
-import vn.edu.ptit.exam.common.dto.LogEntryDto;
-import vn.edu.ptit.exam.common.dto.LogQueryResponse;
-import vn.edu.ptit.exam.common.dto.Message;
-import vn.edu.ptit.exam.common.enums.ErrorCode;
-import vn.edu.ptit.exam.common.enums.MessageType;
-import vn.edu.ptit.exam.common.enums.UserRole;
-import vn.edu.ptit.exam.common.util.HmacUtil;
-import vn.edu.ptit.exam.common.util.JsonUtil;
-import vn.edu.ptit.exam.server.dao.AuditLogDao;
-import vn.edu.ptit.exam.server.dao.SyncLogDao;
-import vn.edu.ptit.exam.server.lb.DistributionLogger;
-import vn.edu.ptit.exam.server.net.SocketContext;
+import vn.edu.hau.exam.common.config.Config;
+import vn.edu.hau.exam.common.dto.AuthToken;
+import vn.edu.hau.exam.common.dto.LogEntryDto;
+import vn.edu.hau.exam.common.dto.LogQueryResponse;
+import vn.edu.hau.exam.common.dto.Message;
+import vn.edu.hau.exam.common.enums.ErrorCode;
+import vn.edu.hau.exam.common.enums.MessageType;
+import vn.edu.hau.exam.common.enums.UserRole;
+import vn.edu.hau.exam.common.util.HmacUtil;
+import vn.edu.hau.exam.common.util.JsonUtil;
+import vn.edu.hau.exam.server.dao.AuditLogDao;
+import vn.edu.hau.exam.server.dao.SyncLogDao;
+import vn.edu.hau.exam.server.lb.DistributionLogger;
+import vn.edu.hau.exam.server.net.SocketContext;
 
 import java.util.ArrayList;
 import java.util.List;
