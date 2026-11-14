@@ -347,3 +347,4 @@ INSERT INTO `exam_assignments` (`id`, `exam_id`, `student_id`, `version`) VALUES
 ('ea-001-019', 'exam-001', 'u-sv-019', 1),
 ('ea-001-020', 'exam-001', 'u-sv-020', 1)
 ON DUPLICATE KEY UPDATE `version` = VALUES(`version`);
+
