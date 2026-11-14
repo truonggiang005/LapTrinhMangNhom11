@@ -19,21 +19,21 @@ ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
 -- ---------------------------------------------------------------------
 INSERT INTO `users` (`id`, `username`, `password_hash`, `full_name`, `email`, `role`, `class_name`, `status`, `version`) VALUES
 -- Quản trị viên
-('u-admin-001', 'admin', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Quản trị viên Hệ thống', 'admin@ptit.edu.vn', 'ADMIN', NULL, 'ACTIVE', 1),
+('u-admin-001', 'admin', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Quản trị viên Hệ thống', 'admin@hau.edu.vn', 'ADMIN', NULL, 'ACTIVE', 1),
 
 -- 4 Giảng viên (Đại diện 4 thành viên nhóm)
-('u-gv-001', 'gv_giang', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Nguyễn Trường Giang', 'giang@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
-('u-gv-002', 'gv_huy', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Trần Quang Huy', 'huy@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
-('u-gv-003', 'gv_ngoc', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Lê Bảo Ngọc', 'ngoc@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
-('u-gv-004', 'gv_thuan', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Phạm Đức Thuận', 'thuan@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
+('u-gv-001', 'gv_giang', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Nguyễn Trường Giang', 'giang@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
+('u-gv-002', 'gv_huy', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Trần Quang Huy', 'huy@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
+('u-gv-003', 'gv_ngoc', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Lê Bảo Ngọc', 'ngoc@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
+('u-gv-004', 'gv_thuan', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'ThS. Phạm Đức Thuận', 'thuan@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),
 
 -- Sinh viên kiểm thử
-('u-sv-001', 'sv_giang', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Nguyễn Trường Giang (SV)', 'sv_giang@student.ptit.edu.vn', 'STUDENT', 'D21CQCN01-B', 'ACTIVE', 1),
-('u-sv-002', 'sv_huy', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Trần Quang Huy (SV)', 'sv_huy@student.ptit.edu.vn', 'STUDENT', 'D21CQCN01-B', 'ACTIVE', 1),
-('u-sv-003', 'sv_ngoc', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Lê Bảo Ngọc (SV)', 'sv_ngoc@student.ptit.edu.vn', 'STUDENT', 'D21CQCN02-B', 'ACTIVE', 1),
-('u-sv-004', 'sv_thuan', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Phạm Đức Thuận (SV)', 'sv_thuan@student.ptit.edu.vn', 'STUDENT', 'D21CQCN02-B', 'ACTIVE', 1),
-('u-sv-005', 'sv_nam', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Nguyễn Văn Nam', 'nam@student.ptit.edu.vn', 'STUDENT', 'D21CQCN01-B', 'ACTIVE', 1),
-('u-sv-006', 'sv_hoa', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Trần Thị Hoa', 'hoa@student.ptit.edu.vn', 'STUDENT', 'D21CQCN02-B', 'ACTIVE', 1)
+('u-sv-001', 'sv_giang', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Nguyễn Trường Giang (SV)', 'sv_giang@student.hau.edu.vn', 'STUDENT', '23CN1', 'ACTIVE', 1),
+('u-sv-002', 'sv_huy', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Trần Quang Huy (SV)', 'sv_huy@student.hau.edu.vn', 'STUDENT', '23CN1', 'ACTIVE', 1),
+('u-sv-003', 'sv_ngoc', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Lê Bảo Ngọc (SV)', 'sv_ngoc@student.hau.edu.vn', 'STUDENT', '23CN2', 'ACTIVE', 1),
+('u-sv-004', 'sv_thuan', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Phạm Đức Thuận (SV)', 'sv_thuan@student.hau.edu.vn', 'STUDENT', '23CN2', 'ACTIVE', 1),
+('u-sv-005', 'sv_nam', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Nguyễn Văn Nam', 'nam@student.hau.edu.vn', 'STUDENT', '23CN1', 'ACTIVE', 1),
+('u-sv-006', 'sv_hoa', '$2a$10$eACCYoNOHEqgkVE8aBG7NuS9V8KjJ3p2Cq9eQ3gT1vD8g7y4z0YTu', 'Trần Thị Hoa', 'hoa@student.hau.edu.vn', 'STUDENT', '23CN2', 'ACTIVE', 1)
 ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
 
 -- ---------------------------------------------------------------------

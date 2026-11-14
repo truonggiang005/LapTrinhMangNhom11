@@ -18,16 +18,16 @@ ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
 # 2. Users
 lines.append('-- 2. TÀI KHOẢN NGƯỜI DÙNG')
 lines.append('INSERT INTO `users` (`id`, `username`, `password_hash`, `full_name`, `email`, `role`, `class_name`, `status`, `version`) VALUES')
-lines.append(f"('u-admin-001', 'admin', '{bcrypt_hash}', 'Quản trị viên Hệ thống', 'admin@ptit.edu.vn', 'ADMIN', NULL, 'ACTIVE', 1),")
-lines.append(f"('u-gv-001', 'gv_giang', '{bcrypt_hash}', 'ThS. Nguyễn Trường Giang', 'giang@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),")
-lines.append(f"('u-gv-002', 'gv_huy', '{bcrypt_hash}', 'ThS. Trần Quang Huy', 'huy@ptit.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),")
+lines.append(f"('u-admin-001', 'admin', '{bcrypt_hash}', 'Quản trị viên Hệ thống', 'admin@hau.edu.vn', 'ADMIN', NULL, 'ACTIVE', 1),")
+lines.append(f"('u-gv-001', 'gv_giang', '{bcrypt_hash}', 'ThS. Nguyễn Trường Giang', 'giang@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),")
+lines.append(f"('u-gv-002', 'gv_huy', '{bcrypt_hash}', 'ThS. Trần Quang Huy', 'huy@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),")
 
 for i in range(1, 21):
     sid = f"u-sv-{i:03d}"
     uname = f"sv_{i:02d}"
-    cname = 'D21CQCN01-B' if i <= 10 else 'D21CQCN02-B'
+    cname = '23CN1' if i <= 10 else '23CN2'
     comma = ',' if i < 20 else ''
-    lines.append(f"('{sid}', '{uname}', '{bcrypt_hash}', 'Sinh viên {i:02d}', '{uname}@student.ptit.edu.vn', 'STUDENT', '{cname}', 'ACTIVE', 1){comma}")
+    lines.append(f"('{sid}', '{uname}', '{bcrypt_hash}', 'Sinh viên {i:02d}', '{uname}@student.hau.edu.vn', 'STUDENT', '{cname}', 'ACTIVE', 1){comma}")
 lines.append('ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);\n')
 
 # 3. 50 Questions & Options
