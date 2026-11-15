@@ -9,7 +9,6 @@ import vn.edu.hau.exam.common.dto.Message;
 import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.util.JsonUtil;
 import vn.edu.hau.exam.server.sync.model.SyncLogEntry;
-import vn.edu.hau.exam.server.sync.model.TableHashReport;
 
 import java.io.*;
 import java.net.ServerSocket;
@@ -34,7 +33,6 @@ public class SyncServer {
     private final int port;
     private final SyncApplier syncApplier;
     private final SyncPeerStateDao syncPeerStateDao;
-    private final ConsistencyChecker consistencyChecker;
 
     private ServerSocket serverSocket;
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -42,12 +40,11 @@ public class SyncServer {
     private final ExecutorService clientPool = Executors.newCachedThreadPool();
 
     public SyncServer(String localServerId, int port, SyncApplier syncApplier,
-                      SyncPeerStateDao syncPeerStateDao, ConsistencyChecker consistencyChecker) {
+                      SyncPeerStateDao syncPeerStateDao) {
         this.localServerId = localServerId;
         this.port = port;
         this.syncApplier = syncApplier;
         this.syncPeerStateDao = syncPeerStateDao;
-        this.consistencyChecker = consistencyChecker;
     }
 
     public void start() throws IOException {
@@ -121,8 +118,6 @@ public class SyncServer {
             return handleHello(request);
         } else if (MessageType.SYNC_BATCH.name().equalsIgnoreCase(type)) {
             return handleBatch(request);
-        } else if (MessageType.SYNC_CONSISTENCY_REQUEST.name().equalsIgnoreCase(type)) {
-            return handleConsistencyRequest(request);
         }
 
         return null;
@@ -177,20 +172,6 @@ public class SyncServer {
         ack.setSeq(highestAckedSeq);
         ack.setPayload(ackPayload);
         return ack;
-    }
-
-    private Message handleConsistencyRequest(Message request) {
-        Map<String, TableHashReport> reports = Collections.emptyMap();
-        if (consistencyChecker != null) {
-            reports = consistencyChecker.computeLocalTableHashes();
-        }
-
-        Message resp = new Message();
-        resp.setType(MessageType.SYNC_CONSISTENCY_RESPONSE);
-        resp.setRequestId(request.getRequestId());
-        resp.setOrigin(localServerId);
-        resp.setPayload(reports);
-        return resp;
     }
 
     public int getPort() {

@@ -246,10 +246,6 @@ public class Config {
         return getLongProperty("sync.batchIntervalMs", 200);
     }
 
-    public long getSyncConsistencyCheckIntervalMs() {
-        return getLongProperty("sync.consistencyCheckIntervalMs", 300000);
-    }
-
     public long getSyncAckTimeoutMs() {
         return getLongProperty("sync.ackTimeoutMs", 3000);
     }

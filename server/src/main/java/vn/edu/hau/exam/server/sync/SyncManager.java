@@ -4,10 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.config.Config;
 import vn.edu.hau.exam.server.db.DatabaseManager;
-import vn.edu.hau.exam.server.sync.model.ConsistencyReport;
 import vn.edu.hau.exam.server.sync.model.SyncPeerStatus;
 import vn.edu.hau.exam.server.sync.model.SyncStatus;
-import vn.edu.hau.exam.server.sync.model.TableHashReport;
 
 import java.io.IOException;
 import java.util.*;
@@ -17,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Master coordinator for Server Data Synchronization (package sync, Luồng 6).
  * Integrates SyncLogWriter, SyncPeerStateDao, SyncApplier, SyncServer,
- * outgoing SyncPeerConnections, SyncSender, and ConsistencyChecker.
+ * outgoing SyncPeerConnections, and SyncSender.
  */
 public class SyncManager {
 
@@ -31,7 +29,6 @@ public class SyncManager {
     private final SyncPeerStateDao syncPeerStateDao;
     private final SyncApplier syncApplier;
     private final SyncServer syncServer;
-    private final ConsistencyChecker consistencyChecker;
     private final SyncSender syncSender;
 
     private final Map<String, SyncPeerConnection> peerConnections = new ConcurrentHashMap<>();
@@ -72,12 +69,8 @@ public class SyncManager {
         this.syncPeerStateDao = syncPeerStateDao != null ? syncPeerStateDao : new SyncPeerStateDao(dbManager);
         this.syncApplier = new SyncApplier(dbManager, this.syncPeerStateDao, serverId);
 
-        boolean isCoordinator = (serverIndex == 2);
-        long consistencyInterval = config.getSyncConsistencyCheckIntervalMs();
-        this.consistencyChecker = new ConsistencyChecker(dbManager, serverId, isCoordinator, consistencyInterval);
-
         int syncPort = config.getServerSyncPort(serverIndex);
-        this.syncServer = new SyncServer(serverId, syncPort, syncApplier, this.syncPeerStateDao, consistencyChecker);
+        this.syncServer = new SyncServer(serverId, syncPort, syncApplier, this.syncPeerStateDao);
 
         // Initialize peer connections to other 3 servers
         List<String> peerIds = new ArrayList<>();
@@ -103,11 +96,6 @@ public class SyncManager {
             log.debug("Priority sync op {} logged with id={}, triggering immediate sync", opType, opId);
             syncSender.triggerImmediateDispatch();
         });
-
-        // Set peer requester on consistency checker coordinator
-        if (isCoordinator) {
-            this.consistencyChecker.setPeerRequester(this::requestPeerTableHashes);
-        }
     }
 
     public synchronized void start() throws IOException {
@@ -125,10 +113,7 @@ public class SyncManager {
             // 3. Start batch sender
             syncSender.start();
 
-            // 4. Start consistency checker
-            consistencyChecker.start();
-
-            // 5. Schedule periodic cleanup for DONE logs older than 24 hours (runs every 1 hour)
+            // 4. Schedule periodic cleanup for DONE logs older than 24 hours (runs every 1 hour)
             cleanupScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, serverId + "-SyncCleaner");
                 t.setDaemon(true);
@@ -153,7 +138,6 @@ public class SyncManager {
         if (running.compareAndSet(true, false)) {
             log.info("Stopping SyncManager on server {}...", serverId);
             syncSender.stop();
-            consistencyChecker.stop();
             for (SyncPeerConnection conn : peerConnections.values()) {
                 conn.stop();
             }
@@ -265,17 +249,7 @@ public class SyncManager {
             }
         }
 
-        ConsistencyReport report = consistencyChecker.getLastReport();
-        return new SyncStatus(serverId, curSeq, pending, peerStates, report);
-    }
-
-    private Map<String, TableHashReport> requestPeerTableHashes(String peerId) {
-        // Can be called directly or via TCP
-        SyncPeerConnection conn = peerConnections.get(peerId);
-        if (conn == null || !conn.isConnected()) {
-            return Collections.emptyMap();
-        }
-        return Collections.emptyMap();
+        return new SyncStatus(serverId, curSeq, pending, peerStates);
     }
 
     private long parseSeqFromOpId(String opId) {
@@ -298,10 +272,6 @@ public class SyncManager {
 
     public SyncApplier getSyncApplier() {
         return syncApplier;
-    }
-
-    public ConsistencyChecker getConsistencyChecker() {
-        return consistencyChecker;
     }
 
     public SyncSender getSyncSender() {

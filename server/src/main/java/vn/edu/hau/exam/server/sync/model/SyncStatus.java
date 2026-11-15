@@ -18,18 +18,16 @@ public class SyncStatus implements Serializable {
     private long currentSeq;
     private long pendingCount;
     private Map<String, SyncPeerStatus> peerStates = new HashMap<>();
-    private ConsistencyReport lastConsistencyCheck;
 
     public SyncStatus() {
     }
 
     public SyncStatus(String serverId, long currentSeq, long pendingCount,
-                      Map<String, SyncPeerStatus> peerStates, ConsistencyReport lastConsistencyCheck) {
+                      Map<String, SyncPeerStatus> peerStates) {
         this.serverId = serverId;
         this.currentSeq = currentSeq;
         this.pendingCount = pendingCount;
         this.peerStates = peerStates;
-        this.lastConsistencyCheck = lastConsistencyCheck;
     }
 
     public String getServerId() {
@@ -62,13 +60,5 @@ public class SyncStatus implements Serializable {
 
     public void setPeerStates(Map<String, SyncPeerStatus> peerStates) {
         this.peerStates = peerStates;
-    }
-
-    public ConsistencyReport getLastConsistencyCheck() {
-        return lastConsistencyCheck;
-    }
-
-    public void setLastConsistencyCheck(ConsistencyReport lastConsistencyCheck) {
-        this.lastConsistencyCheck = lastConsistencyCheck;
     }
 }
