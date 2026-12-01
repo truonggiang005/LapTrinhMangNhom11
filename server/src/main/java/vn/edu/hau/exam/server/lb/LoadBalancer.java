@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.config.Config;
-import vn.edu.hau.exam.common.dto.ExamTicket;
 import vn.edu.hau.exam.common.dto.Message;
 import vn.edu.hau.exam.common.enums.ErrorCode;
 import vn.edu.hau.exam.common.enums.MessageType;
@@ -41,8 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * - Listens on port 9000, limits to 500 connections (500 INTERNAL when overloaded).
  * - 4 Server state table (UNKNOWN/UP/DOWN), 1s heartbeat PING thread (3 missed -> DOWN, 3 PONGs -> UP, 30s warmup).
  * - Load balancing algorithms: Round Robin and Weighted Least Connections (hot-swappable via ADMIN_SET_ALGO).
- * - Session registry (enforcing 409 SESSION_IN_EXAM, SESSION_REPLACED, RESUME_SESSION).
- * - Sticky exam registry (Invariant 8).
+ * - Session registry (enforcing 409 SESSION_IN_EXAM, SESSION_REPLACED, RESUME_SESSION, sticky sessions).
  * - Admin monitoring: ADMIN_STATUS, STATUS_REQUEST, LOG_QUERY.
  */
 public class LoadBalancer {
@@ -65,7 +63,6 @@ public class LoadBalancer {
 
     private final ServerSelector serverSelector = new ServerSelector();
     private final SessionRegistry sessionRegistry = new SessionRegistry();
-    private final ExamRegistry examRegistry = new ExamRegistry();
     private final DistributionLogger distributionLogger = new DistributionLogger();
     private final AtomicInteger failoverCount = new AtomicInteger(0);
 
@@ -365,6 +362,12 @@ public class LoadBalancer {
         }
 
         BackendServerInfo server = target.get();
+        if (userId != null) {
+            SessionRegistry.ClientSessionEntry sess = sessionRegistry.getSessionByUserId(userId);
+            if (sess != null) {
+                sess.setAssignedServerId(server.getServerId());
+            }
+        }
         server.incrementConnections();
         final String finalUser = userId;
 
@@ -382,39 +385,28 @@ public class LoadBalancer {
     }
 
     private void handleStartExamRequest(Message req, Socket socket, BufferedWriter writer, long startTime) {
-        String examId = null;
-        if (req.getPayload() != null) {
-            try {
-                JsonNode node = JsonUtil.readTree(JsonUtil.toJson(req.getPayload()));
-                if (node.has("examId")) examId = node.get("examId").asText().trim();
-            } catch (Exception ignored) {}
-        }
-
         SessionRegistry.ClientSessionEntry session = sessionRegistry.getSessionBySocket(socket);
         String userId = session != null ? session.getUserId() : null;
 
-        // Sticky check: if (userId, examId) already assigned to an UP server, forward directly
-        if (userId != null && examId != null) {
-            Optional<Integer> stickyServerId = examRegistry.getServerForUserExam(userId, examId);
-            if (stickyServerId.isPresent()) {
-                BackendServerInfo s = getBackendServer(stickyServerId.get());
-                if (s != null && s.getStatus() == ServerStatus.UP) {
-                    forwardStartExam(req, s, userId, examId, writer, startTime);
-                    return;
-                }
+        // Sticky check by SessionRegistry: reuse assigned UP server if present
+        if (session != null) {
+            BackendServerInfo s = getBackendServer(session.getAssignedServerId());
+            if (s != null && s.getStatus() == ServerStatus.UP) {
+                forwardStartExam(req, s, userId, writer, startTime);
+                return;
             }
         }
 
-        // New attempt: select server directly without FIFO queue
+        // Select server when no sticky session server is UP
         Optional<BackendServerInfo> selected = serverSelector.selectServer(backendServers);
         if (selected.isEmpty()) {
             sendResponse(writer, Message.error(MessageType.START_EXAM, req.getRequestId(), ErrorCode.NO_SERVER_AVAILABLE));
             return;
         }
-        forwardStartExam(req, selected.get(), userId, examId, writer, startTime);
+        forwardStartExam(req, selected.get(), userId, writer, startTime);
     }
 
-    private void forwardStartExam(Message req, BackendServerInfo target, String userId, String examId, BufferedWriter writer, long startTime) {
+    private void forwardStartExam(Message req, BackendServerInfo target, String userId, BufferedWriter writer, long startTime) {
         target.incrementConnections();
 
         connectionPool.forward(target.getServerId(), req).whenComplete((resp, ex) -> {
@@ -431,18 +423,12 @@ public class LoadBalancer {
                 try {
                     JsonNode node = JsonUtil.readTree(JsonUtil.toJson(resp.getPayload()));
                     String attemptId = node.has("attemptId") ? node.get("attemptId").asText().trim() : null;
-                    ExamTicket ticket = null;
-                    if (node.has("ticket")) {
-                        ticket = JsonUtil.fromJson(node.get("ticket").toString(), ExamTicket.class);
-                    }
-                    if (attemptId != null) {
-                        examRegistry.registerExam(userId, examId, attemptId, target.getServerId(), ticket);
-                        if (userId != null) {
-                            sessionRegistry.setExamActive(userId, true);
-                            SessionRegistry.ClientSessionEntry sess = sessionRegistry.getSessionByUserId(userId);
-                            if (sess != null) {
-                                sess.setAttemptId(attemptId);
-                            }
+                    if (attemptId != null && userId != null) {
+                        sessionRegistry.setExamActive(userId, true);
+                        SessionRegistry.ClientSessionEntry sess = sessionRegistry.getSessionByUserId(userId);
+                        if (sess != null) {
+                            sess.setAssignedServerId(target.getServerId());
+                            sess.setAttemptId(attemptId);
                         }
                     }
                 } catch (Exception ignored) {}
@@ -464,6 +450,12 @@ public class LoadBalancer {
         }
 
         BackendServerInfo server = target.get();
+        if (userId != null) {
+            SessionRegistry.ClientSessionEntry sess = sessionRegistry.getSessionByUserId(userId);
+            if (sess != null) {
+                sess.setAssignedServerId(server.getServerId());
+            }
+        }
         server.incrementConnections();
 
         connectionPool.forward(server.getServerId(), req).whenComplete((resp, ex) -> {
@@ -477,21 +469,21 @@ public class LoadBalancer {
                     triggerFailoverForServer(server.getServerId());
                 }
 
-                // If attempt was reassigned due to failover, retry once on the replacement server
-                if (req.getAttemptId() != null) {
-                    Optional<Integer> newServerId = examRegistry.getServerForAttempt(req.getAttemptId());
-                    if (newServerId.isPresent() && newServerId.get() != server.getServerId()) {
-                        BackendServerInfo newServer = getBackendServer(newServerId.get());
-                        if (newServer != null && newServer.getStatus() == ServerStatus.UP) {
-                            connectionPool.forward(newServer.getServerId(), req).whenComplete((r2, ex2) -> {
-                                if (ex2 != null || r2 == null) {
-                                    sendResponse(writer, Message.error(req.getType(), req.getRequestId(), ErrorCode.INTERNAL));
-                                } else {
-                                    sendResponse(writer, r2);
-                                }
-                            });
-                            return;
-                        }
+                // If session was reassigned due to failover, retry once on the replacement server
+                SessionRegistry.ClientSessionEntry updatedSession = (userId != null)
+                        ? sessionRegistry.getSessionByUserId(userId)
+                        : sessionRegistry.getSessionByAttemptId(req.getAttemptId());
+                if (updatedSession != null && updatedSession.getAssignedServerId() != server.getServerId()) {
+                    BackendServerInfo newServer = getBackendServer(updatedSession.getAssignedServerId());
+                    if (newServer != null && newServer.getStatus() == ServerStatus.UP) {
+                        connectionPool.forward(newServer.getServerId(), req).whenComplete((r2, ex2) -> {
+                            if (ex2 != null || r2 == null) {
+                                sendResponse(writer, Message.error(req.getType(), req.getRequestId(), ErrorCode.INTERNAL));
+                            } else {
+                                sendResponse(writer, r2);
+                            }
+                        });
+                        return;
                     }
                 }
 
@@ -511,26 +503,14 @@ public class LoadBalancer {
     }
 
     private Optional<BackendServerInfo> selectTargetServer(Message req, String userId) {
-        // Sticky attempt check
-        String attemptId = req.getAttemptId();
-        if (attemptId != null) {
-            Optional<Integer> stickyId = examRegistry.getServerForAttempt(attemptId);
-            if (stickyId.isPresent()) {
-                BackendServerInfo s = getBackendServer(stickyId.get());
-                if (s != null && s.getStatus() == ServerStatus.UP) {
-                    return Optional.of(s);
-                }
-            }
-        }
-
-        // User session stickiness
-        if (userId != null) {
-            SessionRegistry.ClientSessionEntry session = sessionRegistry.getSessionByUserId(userId);
-            if (session != null) {
-                BackendServerInfo s = getBackendServer(session.getAssignedServerId());
-                if (s != null && s.getStatus() == ServerStatus.UP) {
-                    return Optional.of(s);
-                }
+        // User session stickiness (SessionRegistry)
+        SessionRegistry.ClientSessionEntry session = (userId != null)
+                ? sessionRegistry.getSessionByUserId(userId)
+                : sessionRegistry.getSessionByAttemptId(req.getAttemptId());
+        if (session != null) {
+            BackendServerInfo s = getBackendServer(session.getAssignedServerId());
+            if (s != null && s.getStatus() == ServerStatus.UP) {
+                return Optional.of(s);
             }
         }
 
@@ -585,24 +565,11 @@ public class LoadBalancer {
         log.warn("Triggering failover for Server {}...", deadServerId);
         failoverCount.incrementAndGet();
 
-        // 1. Get attempts on dead server
-        List<String> attempts = examRegistry.getAttemptsForServer(deadServerId);
-
-        // 2. Also check sessions on dead server
         List<SessionRegistry.ClientSessionEntry> deadSessions = sessionRegistry.getSessionsForServer(deadServerId);
-
-        for (String attemptId : attempts) {
-            String userId = examRegistry.getUserForAttempt(attemptId);
-            SessionRegistry.ClientSessionEntry session = (userId != null) ? sessionRegistry.getSessionByUserId(userId) : null;
-            if (session == null) {
-                session = sessionRegistry.getSessionByAttemptId(attemptId);
-            }
-            failoverSingleAttempt(attemptId, userId, session, deadServerId);
-        }
-
-        // For any remaining sessions on deadServerId that weren't in an attempt
         for (SessionRegistry.ClientSessionEntry session : deadSessions) {
-            if (session.getAttemptId() == null || !attempts.contains(session.getAttemptId())) {
+            if (session.isInExam() && session.getAttemptId() != null) {
+                failoverSingleAttempt(session.getAttemptId(), session.getUserId(), session, deadServerId);
+            } else {
                 failoverNonExamSession(session, deadServerId);
             }
         }
@@ -625,15 +592,13 @@ public class LoadBalancer {
             return;
         }
 
-        // Choose server with least total load (in-flight + assigned attempts), weighted (Luồng 8 Bước 2)
+        // Choose healthy server with least weighted active load
         healthyServers.sort(Comparator
-                .comparingDouble((BackendServerInfo s) -> (double) (s.getActiveConnections() + examRegistry.getAttemptsForServer(s.getServerId()).size()) / Math.max(0.01, s.getEffectiveWeight()))
+                .comparingDouble((BackendServerInfo s) -> (double) s.getActiveConnections() / Math.max(0.01, s.getEffectiveWeight()))
                 .thenComparingInt(BackendServerInfo::getServerId));
         BackendServerInfo replacement = healthyServers.get(0);
         replacement.incrementConnections();
 
-        // Update registries immediately (Luồng 8 Bước 2)
-        examRegistry.reassignServer(attemptId, replacement.getServerId());
         if (session != null) {
             session.setAssignedServerId(replacement.getServerId());
         }
@@ -652,7 +617,7 @@ public class LoadBalancer {
             session.sendPushMessage(switchingNotice);
         }
 
-        // Send internal RESUME_REQUEST to replacement server
+        // Send internal RESUME_REQUEST to replacement server (loads attempt state from synced DB)
         Message resumeReq = Message.request(MessageType.RESUME_REQUEST, "LB-RESUME-" + attemptId + "-" + UUID.randomUUID());
         resumeReq.setAttemptId(attemptId);
         if (session != null && session.getToken() != null) {
@@ -662,10 +627,6 @@ public class LoadBalancer {
         Map<String, Object> resumePayload = new HashMap<>();
         resumePayload.put("attemptId", attemptId);
         if (userId != null) resumePayload.put("userId", userId);
-        ExamTicket ticket = examRegistry.getTicket(attemptId);
-        if (ticket != null) {
-            resumePayload.put("ticket", ticket);
-        }
         resumeReq.setPayload(resumePayload);
 
         connectionPool.forward(replacement.getServerId(), resumeReq, 5).whenComplete((resumeOk, ex) -> {
@@ -836,10 +797,6 @@ public class LoadBalancer {
 
     public SessionRegistry getSessionRegistry() {
         return sessionRegistry;
-    }
-
-    public ExamRegistry getExamRegistry() {
-        return examRegistry;
     }
 
     public DistributionLogger getDistributionLogger() {
