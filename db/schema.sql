@@ -18,20 +18,10 @@ DROP TABLE IF EXISTS `question_options`;
 DROP TABLE IF EXISTS `questions`;
 DROP TABLE IF EXISTS `exams`;
 DROP TABLE IF EXISTS `users`;
-DROP TABLE IF EXISTS `schema_version`;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 1. BẢNG PHIÊN BẢN LƯỢC ĐỒ
-CREATE TABLE `schema_version` (
-    `version` VARCHAR(50) NOT NULL,
-    `description` VARCHAR(255) NOT NULL,
-    `applied_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `applied_by` VARCHAR(100) DEFAULT 'SYSTEM',
-    PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 2. BẢNG TÀI KHOẢN NGƯỜI DÙNG
+-- 1. BẢNG TÀI KHOẢN NGƯỜI DÙNG
 CREATE TABLE `users` (
     `id` VARCHAR(36) NOT NULL,
     `username` VARCHAR(50) NOT NULL,

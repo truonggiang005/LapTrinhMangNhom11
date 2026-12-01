@@ -11,11 +11,9 @@ public enum ErrorCode {
     NOT_FOUND(404, "NOT_FOUND", "Không tìm thấy dữ liệu yêu cầu"),
     ATTEMPT_NOT_FOUND(404, "ATTEMPT_NOT_FOUND", "Không tìm thấy thông tin bài làm"),
     ALREADY_SUBMITTED(409, "ALREADY_SUBMITTED", "Bài thi đã được nộp trước đó"),
-    VERSION_CONFLICT(409, "VERSION_CONFLICT", "Xung đột phiên bản dữ liệu"),
     SESSION_IN_EXAM(409, "SESSION_IN_EXAM", "Tài khoản đang trong ca thi ở nơi khác"),
     EXAM_CLOSED(410, "EXAM_CLOSED", "Ca thi đã đóng"),
     ATTEMPT_EXPIRED(410, "ATTEMPT_EXPIRED", "Thời gian làm bài đã kết thúc"),
-    IN_USE_BY_ACTIVE_EXAM(423, "IN_USE_BY_ACTIVE_EXAM", "Dữ liệu đang được sử dụng trong ca thi đang diễn ra"),
     EXAM_NOT_OPEN(425, "EXAM_NOT_OPEN", "Chưa tới giờ mở ca thi"),
     INTERNAL(500, "INTERNAL", "Lỗi nội bộ hệ thống"),
     NO_SERVER_AVAILABLE(503, "NO_SERVER_AVAILABLE", "Không có Server nào khả dụng");

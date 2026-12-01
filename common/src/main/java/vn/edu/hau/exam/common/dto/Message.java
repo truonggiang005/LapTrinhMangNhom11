@@ -71,12 +71,6 @@ public class Message {
         return error(type.name(), requestId, errorCode, customMessage);
     }
 
-    public static Message errorWithPayload(MessageType type, String requestId, ErrorCode errorCode, String customMessage, Object payload) {
-        Message msg = error(type.name(), requestId, errorCode, customMessage);
-        msg.setPayload(payload);
-        return msg;
-    }
-
     public boolean isOk() {
         return "OK".equalsIgnoreCase(status);
     }

@@ -591,7 +591,6 @@ public class LecturerMainFrame extends JFrame {
         }
 
         QuestionDto targetQ = currentQuestions.get(row);
-        int baseVersion = targetQ.getVersion() != null ? targetQ.getVersion() : 1;
 
         JDialog dialog = new JDialog(this, "Sửa Câu Hỏi - Mã: " + targetQ.getId(), true);
         dialog.setSize(620, 480);
@@ -651,7 +650,7 @@ public class LecturerMainFrame extends JFrame {
 
             targetQ.setContent(contentArea.getText().trim());
 
-            client.updateQuestion(targetQ, baseVersion)
+            client.updateQuestion(targetQ)
                     .thenAccept(updated -> SwingUtilities.invokeLater(() -> {
                         JOptionPane.showMessageDialog(dialog, "Cập nhật câu hỏi thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
                         dialog.dispose();
@@ -661,14 +660,7 @@ public class LecturerMainFrame extends JFrame {
                     .exceptionally(ex -> {
                         SwingUtilities.invokeLater(() -> {
                             String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                            if (errMsg.contains("409")) {
-                                JOptionPane.showMessageDialog(dialog,
-                                        "Xung đột dữ liệu!\nMột giảng viên khác vừa chỉnh sửa câu hỏi này.\n" +
-                                        "Hệ thống đã tự động làm mới lại dữ liệu.",
-                                        "Xung đột chỉnh sửa", JOptionPane.ERROR_MESSAGE);
-                            } else {
-                                JOptionPane.showMessageDialog(dialog, "Lỗi cập nhật: " + errMsg, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                            }
+                            JOptionPane.showMessageDialog(dialog, "Lỗi cập nhật: " + errMsg, "Lỗi", JOptionPane.ERROR_MESSAGE);
                             dialog.dispose();
                             loadQuestions();
                         });
@@ -694,8 +686,7 @@ public class LecturerMainFrame extends JFrame {
                 "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 
         if (confirm == JOptionPane.YES_OPTION) {
-            int baseVersion = targetQ.getVersion() != null ? targetQ.getVersion() : 1;
-            client.deleteQuestion(targetQ.getId(), baseVersion)
+            client.deleteQuestion(targetQ.getId())
                     .thenAccept(v -> SwingUtilities.invokeLater(() -> {
                         JOptionPane.showMessageDialog(this, "Xóa câu hỏi thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
                         loadQuestions();

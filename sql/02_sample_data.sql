@@ -8,14 +8,7 @@
 USE `exam_system_db`;
 
 -- ---------------------------------------------------------------------
--- 1. KHỞI TẠO PHIÊN BẢN LƯỢC ĐỒ
--- ---------------------------------------------------------------------
-INSERT INTO `schema_version` (`version`, `description`, `applied_at`, `applied_by`)
-VALUES ('1.0.0', 'Khoi tao luoc do CSDL chung cho 4 Server (De 13)', NOW(), 'NHOM_11')
-ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
-
--- ---------------------------------------------------------------------
--- 2. TÀI KHOẢN NGƯỜI DÙNG (Admin, Giảng viên, Sinh viên)
+-- 1. TÀI KHOẢN NGƯỜI DÙNG (Admin, Giảng viên, Sinh viên)
 -- ---------------------------------------------------------------------
 INSERT INTO `users` (`id`, `username`, `password_hash`, `full_name`, `email`, `role`, `class_name`, `status`, `version`) VALUES
 -- Quản trị viên

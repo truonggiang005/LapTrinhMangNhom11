@@ -10,8 +10,6 @@ import vn.edu.hau.exam.common.model.Question;
 import vn.edu.hau.exam.common.model.QuestionOption;
 import vn.edu.hau.exam.server.db.DatabaseManager;
 import vn.edu.hau.exam.server.exception.ExamServerException;
-import vn.edu.hau.exam.server.exception.ResourceLockedException;
-import vn.edu.hau.exam.server.exception.VersionConflictException;
 import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
 import java.sql.*;
@@ -20,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * DAO for questions and options, with in-memory caching of exam questions and answer keys.
- * Supports optimistic concurrency control (baseVersion) and active exam protection (Invariant 11).
  */
 public class QuestionDao {
 
@@ -283,25 +280,6 @@ public class QuestionDao {
     }
 
     /**
-     * Invariant 11: Checks if a question belongs to an ongoing or active exam window.
-     */
-    public boolean isQuestionInActiveExam(String questionId, long serverTime) throws SQLException {
-        Timestamp now = new Timestamp(serverTime);
-        String sql = "SELECT 1 FROM exam_questions eq " +
-                     "JOIN exams e ON eq.exam_id = e.id " +
-                     "WHERE eq.question_id = ? AND (? BETWEEN e.start_time AND e.end_time OR e.status = 'OPEN') " +
-                     "LIMIT 1";
-        try (Connection conn = dbManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, questionId);
-            ps.setTimestamp(2, now);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
-    /**
      * Creates a new question transactionally with options and sync_log entry.
      */
     public QuestionDto createQuestion(QuestionDto dto, String createdBy, SyncLogWriter syncLogWriter)
@@ -367,17 +345,12 @@ public class QuestionDao {
     }
 
     /**
-     * Updates an existing question with optimistic locking (baseVersion) and Invariant 11 check.
+     * Updates an existing question transactionally with options and sync_log entry.
      */
-    public QuestionDto updateQuestion(QuestionDto dto, int baseVersion, SyncLogWriter syncLogWriter, long serverTime)
+    public QuestionDto updateQuestion(QuestionDto dto, SyncLogWriter syncLogWriter)
             throws SQLException, ExamServerException {
         if (dto.getId() == null) {
             throw new ExamServerException(ErrorCode.BAD_REQUEST, "Thiếu mã câu hỏi cần sửa");
-        }
-
-        // Invariant 11: Protect active exam
-        if (isQuestionInActiveExam(dto.getId(), serverTime)) {
-            throw new ResourceLockedException("Câu hỏi đang thuộc ca thi đang diễn ra, không thể sửa!");
         }
 
         QuestionDto current = findQuestionById(dto.getId());
@@ -385,34 +358,22 @@ public class QuestionDao {
             throw new ExamServerException(ErrorCode.NOT_FOUND, "Không tìm thấy câu hỏi với mã " + dto.getId());
         }
 
-        // Optimistic concurrency check
-        if (current.getVersion() != baseVersion) {
-            log.warn("Question {} version conflict: baseVersion={} but current={}", dto.getId(), baseVersion, current.getVersion());
-            throw new VersionConflictException("Xung đột phiên bản dữ liệu: câu hỏi đã được sửa bởi người khác", current);
-        }
-
         validateQuestion(dto);
-        int newVersion = baseVersion + 1;
+        int newVersion = (current.getVersion() != null ? current.getVersion() : 1) + 1;
         dto.setVersion(newVersion);
 
         try (Connection conn = dbManager.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String updateSql = "UPDATE questions SET subject = ?, chapter = ?, difficulty = ?, content = ?, version = ?, updated_at = NOW() " +
-                                  "WHERE id = ? AND version = ?";
+                String updateSql = "UPDATE questions SET subject = ?, chapter = ?, difficulty = ?, content = ?, version = version + 1, updated_at = NOW() " +
+                                  "WHERE id = ?";
                 try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
                     ps.setString(1, dto.getSubject());
                     ps.setInt(2, dto.getChapter() != null ? dto.getChapter() : 1);
                     ps.setString(3, dto.getDifficulty() != null ? dto.getDifficulty().toUpperCase() : "MEDIUM");
                     ps.setString(4, dto.getContent());
-                    ps.setInt(5, newVersion);
-                    ps.setString(6, dto.getId());
-                    ps.setInt(7, baseVersion);
-                    int rows = ps.executeUpdate();
-                    if (rows == 0) {
-                        QuestionDto fresh = findQuestionById(dto.getId());
-                        throw new VersionConflictException("Xung đột phiên bản dữ liệu", fresh);
-                    }
+                    ps.setString(5, dto.getId());
+                    ps.executeUpdate();
                 }
 
                 // Replace options
@@ -463,40 +424,25 @@ public class QuestionDao {
     }
 
     /**
-     * Soft-deletes a question (is_deleted = TRUE), increments version, logs sync_log (Invariant 11).
+     * Soft-deletes a question (is_deleted = TRUE) and logs sync_log.
      */
-    public void deleteQuestion(String questionId, int baseVersion, SyncLogWriter syncLogWriter, long serverTime)
+    public void deleteQuestion(String questionId, SyncLogWriter syncLogWriter)
             throws SQLException, ExamServerException {
-        // Invariant 11: Protect active exam
-        if (isQuestionInActiveExam(questionId, serverTime)) {
-            throw new ResourceLockedException("Câu hỏi đang thuộc ca thi đang diễn ra, không thể xóa!");
-        }
-
         QuestionDto current = findQuestionById(questionId);
         if (current == null) {
             throw new ExamServerException(ErrorCode.NOT_FOUND, "Không tìm thấy câu hỏi với mã " + questionId);
         }
 
-        if (current.getVersion() != baseVersion) {
-            throw new VersionConflictException("Xung đột phiên bản dữ liệu: câu hỏi đã thay đổi", current);
-        }
-
-        int newVersion = baseVersion + 1;
+        int newVersion = (current.getVersion() != null ? current.getVersion() : 1) + 1;
 
         try (Connection conn = dbManager.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String deleteSql = "UPDATE questions SET is_deleted = TRUE, version = ?, updated_at = NOW() " +
-                                  "WHERE id = ? AND version = ?";
+                String deleteSql = "UPDATE questions SET is_deleted = TRUE, version = version + 1, updated_at = NOW() " +
+                                  "WHERE id = ?";
                 try (PreparedStatement ps = conn.prepareStatement(deleteSql)) {
-                    ps.setInt(1, newVersion);
-                    ps.setString(2, questionId);
-                    ps.setInt(3, baseVersion);
-                    int rows = ps.executeUpdate();
-                    if (rows == 0) {
-                        QuestionDto fresh = findQuestionById(questionId);
-                        throw new VersionConflictException("Xung đột phiên bản dữ liệu", fresh);
-                    }
+                    ps.setString(1, questionId);
+                    ps.executeUpdate();
                 }
 
                 Map<String, Object> payload = new HashMap<>();

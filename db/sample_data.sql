@@ -4,9 +4,6 @@
 -- Mật khẩu mặc định tất cả tài khoản: 123456
 -- =====================================================================
 
-INSERT INTO `schema_version` (`version`, `description`, `applied_at`, `applied_by`)
-VALUES ('1.0.0', 'Khoi tao luoc do CSDL chung cho 4 Server', NOW(), 'SYSTEM')
-ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
 
 -- 2. TÀI KHOẢN NGƯỜI DÙNG
 INSERT INTO `users` (`id`, `username`, `password_hash`, `full_name`, `email`, `role`, `class_name`, `status`, `version`) VALUES

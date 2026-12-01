@@ -24,24 +24,11 @@ DROP TABLE IF EXISTS `question_options`;
 DROP TABLE IF EXISTS `questions`;
 DROP TABLE IF EXISTS `exams`;
 DROP TABLE IF EXISTS `users`;
-DROP TABLE IF EXISTS `schema_version`;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =====================================================================
--- 1. BẢNG QUẢN LÝ PHIÊN BẢN LƯỢC ĐỒ (schema_version)
--- Giúp 4 Server đối soát tính đồng nhất về lược đồ CSDL khi khởi động
--- =====================================================================
-CREATE TABLE `schema_version` (
-    `version` VARCHAR(50) NOT NULL COMMENT 'Phiên bản lược đồ, vd: 1.0.0',
-    `description` VARCHAR(255) NOT NULL COMMENT 'Mô tả thay đổi',
-    `applied_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm áp dụng',
-    `applied_by` VARCHAR(100) DEFAULT 'SYSTEM' COMMENT 'Người hoặc server áp dụng',
-    PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Quản lý phiên bản CSDL giữa 4 Server';
-
--- =====================================================================
--- 2. BẢNG TÀI KHOẢN NGƯỜI DÙNG (users)
+-- 1. BẢNG TÀI KHOẢN NGƯỜI DÙNG (users)
 -- Dùng cho xác thực (Sinh viên, Giảng viên, Quản trị viên)
 -- Mật khẩu băm chuẩn BCrypt
 -- =====================================================================

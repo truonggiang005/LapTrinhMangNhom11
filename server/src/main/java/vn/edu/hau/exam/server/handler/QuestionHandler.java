@@ -15,8 +15,6 @@ import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
 import vn.edu.hau.exam.server.dao.QuestionDao;
 import vn.edu.hau.exam.server.exception.ExamServerException;
-import vn.edu.hau.exam.server.exception.ResourceLockedException;
-import vn.edu.hau.exam.server.exception.VersionConflictException;
 import vn.edu.hau.exam.server.net.SocketContext;
 import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
@@ -26,7 +24,7 @@ import java.util.Map;
 /**
  * Handles question operations for lecturers and administrators:
  * QUESTION_LIST, QUESTION_CREATE, QUESTION_UPDATE, QUESTION_DELETE.
- * Strictly verifies role (LECTURER or ADMIN), protects active exams (423), and handles version conflicts (409).
+ * Strictly verifies role (LECTURER or ADMIN).
  */
 public class QuestionHandler implements MessageHandler {
 
@@ -61,8 +59,6 @@ public class QuestionHandler implements MessageHandler {
                     "Chỉ giảng viên hoặc quản trị viên mới có quyền thao tác ngân hàng câu hỏi");
         }
 
-        long serverTime = System.currentTimeMillis();
-
         try {
             switch (type) {
                 case QUESTION_LIST:
@@ -70,18 +66,12 @@ public class QuestionHandler implements MessageHandler {
                 case QUESTION_CREATE:
                     return handleCreate(request, token);
                 case QUESTION_UPDATE:
-                    return handleUpdate(request, serverTime);
+                    return handleUpdate(request);
                 case QUESTION_DELETE:
-                    return handleDelete(request, serverTime);
+                    return handleDelete(request);
                 default:
                     return Message.error(type, request.getRequestId(), ErrorCode.BAD_REQUEST, "Loại thông điệp không được hỗ trợ");
             }
-        } catch (VersionConflictException e) {
-            log.warn("Version conflict for request {}: {}", request.getRequestId(), e.getMessage());
-            return Message.errorWithPayload(type, request.getRequestId(), ErrorCode.VERSION_CONFLICT, e.getMessage(), e.getPayload());
-        } catch (ResourceLockedException e) {
-            log.warn("Resource locked for request {}: {}", request.getRequestId(), e.getMessage());
-            return Message.error(type, request.getRequestId(), ErrorCode.IN_USE_BY_ACTIVE_EXAM, e.getMessage());
         } catch (ExamServerException e) {
             log.warn("Business error handling {}: {}", type, e.getMessage());
             return Message.error(type, request.getRequestId(), e.getErrorCode(), e.getMessage());
@@ -134,38 +124,28 @@ public class QuestionHandler implements MessageHandler {
         return Message.ok(MessageType.QUESTION_CREATE, request.getRequestId(), created);
     }
 
-    private Message handleUpdate(Message request, long serverTime) throws Exception {
+    private Message handleUpdate(Message request) throws Exception {
         if (request.getPayload() == null) {
             return Message.error(MessageType.QUESTION_UPDATE, request.getRequestId(), ErrorCode.BAD_REQUEST, "Thiếu dữ liệu câu hỏi cần sửa");
         }
         QuestionDto dto = JsonUtil.convertValue(request.getPayload(), QuestionDto.class);
-        int baseVersion = dto.getVersion() != null ? dto.getVersion() : 1;
-
-        // Check if baseVersion was explicitly specified in payload
-        JsonNode node = JsonUtil.readTree(JsonUtil.toJson(request.getPayload()));
-        if (node.has("baseVersion")) {
-            baseVersion = node.get("baseVersion").asInt();
-        }
-
-        QuestionDto updated = questionDao.updateQuestion(dto, baseVersion, syncLogWriter, serverTime);
+        QuestionDto updated = questionDao.updateQuestion(dto, syncLogWriter);
         return Message.ok(MessageType.QUESTION_UPDATE, request.getRequestId(), updated);
     }
 
-    private Message handleDelete(Message request, long serverTime) throws Exception {
+    private Message handleDelete(Message request) throws Exception {
         if (request.getPayload() == null) {
             return Message.error(MessageType.QUESTION_DELETE, request.getRequestId(), ErrorCode.BAD_REQUEST, "Thiếu dữ liệu câu hỏi cần xóa");
         }
         JsonNode node = JsonUtil.readTree(JsonUtil.toJson(request.getPayload()));
         String questionId = node.has("questionId") ? node.get("questionId").asText().trim() :
                            (node.has("id") ? node.get("id").asText().trim() : null);
-        int baseVersion = node.has("baseVersion") ? node.get("baseVersion").asInt() :
-                         (node.has("version") ? node.get("version").asInt() : 1);
 
         if (questionId == null || questionId.isEmpty()) {
             return Message.error(MessageType.QUESTION_DELETE, request.getRequestId(), ErrorCode.BAD_REQUEST, "Thiếu mã câu hỏi");
         }
 
-        questionDao.deleteQuestion(questionId, baseVersion, syncLogWriter, serverTime);
+        questionDao.deleteQuestion(questionId, syncLogWriter);
         Map<String, Object> result = new HashMap<>();
         result.put("questionId", questionId);
         result.put("success", true);

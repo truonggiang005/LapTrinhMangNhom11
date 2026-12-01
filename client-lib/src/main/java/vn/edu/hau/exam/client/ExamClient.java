@@ -883,18 +883,16 @@ public class ExamClient {
         return sendWithRetry(req).thenApply(resp -> JsonUtil.convertValue(resp.getPayload(), QuestionDto.class));
     }
 
-    public CompletableFuture<QuestionDto> updateQuestion(QuestionDto question, int baseVersion) {
+    public CompletableFuture<QuestionDto> updateQuestion(QuestionDto question) {
         Message req = Message.request(MessageType.QUESTION_UPDATE, UUID.randomUUID().toString());
-        question.setVersion(baseVersion);
         req.setPayload(question);
         return sendWithRetry(req).thenApply(resp -> JsonUtil.convertValue(resp.getPayload(), QuestionDto.class));
     }
 
-    public CompletableFuture<Void> deleteQuestion(String questionId, int baseVersion) {
+    public CompletableFuture<Void> deleteQuestion(String questionId) {
         Message req = Message.request(MessageType.QUESTION_DELETE, UUID.randomUUID().toString());
         Map<String, Object> payload = new HashMap<>();
         payload.put("questionId", questionId);
-        payload.put("baseVersion", baseVersion);
         req.setPayload(payload);
         return sendWithRetry(req).thenAccept(resp -> {});
     }

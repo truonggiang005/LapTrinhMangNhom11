@@ -32,13 +32,8 @@ public class GenerateSampleData {
         lines.add("-- Mật khẩu mặc định tất cả tài khoản: 123456");
         lines.add("-- =====================================================================\n");
 
-        // 1. Schema version
-        lines.add("INSERT INTO `schema_version` (`version`, `description`, `applied_at`, `applied_by`)\n" +
-                "VALUES ('1.0.0', 'Khoi tao luoc do CSDL chung cho 4 Server', NOW(), 'SYSTEM')\n" +
-                "ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);\n");
-
-        // 2. Users
-        lines.add("-- 2. TÀI KHOẢN NGƯỜI DÙNG");
+        // 1. Users
+        lines.add("-- 1. TÀI KHOẢN NGƯỜI DÙNG");
         lines.add("INSERT INTO `users` (`id`, `username`, `password_hash`, `full_name`, `email`, `role`, `class_name`, `status`, `version`) VALUES");
         lines.add(String.format("('u-admin-001', 'admin', '%s', 'Quản trị viên Hệ thống', 'admin@hau.edu.vn', 'ADMIN', NULL, 'ACTIVE', 1),", BCRYPT_HASH));
         lines.add(String.format("('u-gv-001', 'gv_giang', '%s', 'ThS. Nguyễn Trường Giang', 'giang@hau.edu.vn', 'LECTURER', NULL, 'ACTIVE', 1),", BCRYPT_HASH));
