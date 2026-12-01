@@ -57,6 +57,5 @@ public enum MessageType {
     // Inter-Server Sync
     SYNC_HELLO,
     SYNC_BATCH,
-    SYNC_ACK,
-    SYNC_TABLE_SYNC
+    SYNC_ACK
 }
