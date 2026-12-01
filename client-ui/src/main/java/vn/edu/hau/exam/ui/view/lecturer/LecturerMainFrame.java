@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.client.ExamClient;
 import vn.edu.hau.exam.common.dto.*;
+import vn.edu.hau.exam.ui.util.ConnectionGuard;
 import vn.edu.hau.exam.ui.util.SubjectManager;
 import vn.edu.hau.exam.ui.util.SubjectManager.SubjectItem;
 import vn.edu.hau.exam.ui.util.UITheme;
@@ -88,11 +89,24 @@ public class LecturerMainFrame extends JFrame {
     private JButton refreshRetakeBtn;
     private List<RetakeRequestDto> currentRetakeRequests = new ArrayList<>();
 
+    private final List<JComponent> serverControls = new ArrayList<>();
+    private ConnectionGuard connectionGuard;
+    private String baseTitle;
+
     public LecturerMainFrame(ExamClient client, LoginFrame loginFrame) {
         this.client = client;
         this.loginFrame = loginFrame;
 
         initUI();
+        connectionGuard = ConnectionGuard.attach(
+                this, client, baseTitle, serverControls,
+                connected -> updateRetakeButtonState(),
+                () -> {
+                    loadQuestions();
+                    loadSubjectQuestionsForExamPick();
+                    loadRetakeRequests();
+                }
+        );
         loadSubjects();
         loadQuestions();
         loadSubjectQuestionsForExamPick();
@@ -100,7 +114,8 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void initUI() {
-        setTitle("Cổng Giảng Viên - Quản Lý Đào Tạo & Thi Trực Tuyến: " + client.getCurrentFullName());
+        baseTitle = "Cổng Giảng Viên - Quản Lý Đào Tạo & Thi Trực Tuyến: " + client.getCurrentFullName();
+        setTitle(baseTitle);
         setSize(1220, 780);
         setMinimumSize(new Dimension(1050, 680));
         setLocationRelativeTo(null);
@@ -375,6 +390,14 @@ public class LecturerMainFrame extends JFrame {
         deleteBtn.addActionListener(e -> deleteSelectedQuestion());
         actionGroup.add(deleteBtn);
 
+        serverControls.add(qSubjectCombo);
+        serverControls.add(qDifficultyCombo);
+        serverControls.add(qSearchField);
+        serverControls.add(filterBtn);
+        serverControls.add(addBtn);
+        serverControls.add(editBtn);
+        serverControls.add(deleteBtn);
+
         JPanel topBar = new JPanel(new BorderLayout());
         topBar.setBackground(Color.WHITE);
         topBar.add(filterBar, BorderLayout.WEST);
@@ -414,6 +437,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void loadQuestions() {
+        if (!client.isConnected()) return;
         String subj = (String) qSubjectCombo.getSelectedItem();
         if ("TẤT CẢ".equalsIgnoreCase(subj)) subj = null;
 
@@ -465,6 +489,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void showAddQuestionDialog() {
+        if (!client.isConnected()) return;
         JDialog dialog = new JDialog(this, "Thêm Câu Hỏi Mới", true);
         dialog.setSize(640, 580);
         dialog.setLocationRelativeTo(this);
@@ -584,6 +609,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void showEditQuestionDialog() {
+        if (!client.isConnected()) return;
         int row = questionTable.getSelectedRow();
         if (row < 0 || row >= currentQuestions.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một câu hỏi để chỉnh sửa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -674,6 +700,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void deleteSelectedQuestion() {
+        if (!client.isConnected()) return;
         int row = questionTable.getSelectedRow();
         if (row < 0 || row >= currentQuestions.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn câu hỏi cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -840,6 +867,11 @@ public class LecturerMainFrame extends JFrame {
         refreshMonBtn.addActionListener(e -> refreshMonitor());
         monitorTopBar.add(refreshMonBtn);
 
+        serverControls.add(examSubjectCombo);
+        serverControls.add(createExamBtn);
+        serverControls.add(checkReadinessBtn);
+        serverControls.add(refreshMonBtn);
+
         monitorCard.add(monitorTopBar, BorderLayout.NORTH);
 
         // 4 Thẻ trạng thái thí sinh
@@ -863,6 +895,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void loadSubjectQuestionsForExamPick() {
+        if (!client.isConnected()) return;
         if (examSubjectCombo == null || examSubjectCombo.getSelectedItem() == null) return;
         String selectedSubj = (String) examSubjectCombo.getSelectedItem();
 
@@ -933,6 +966,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void performCreateExam() {
+        if (!client.isConnected()) return;
         String title = examTitleField.getText().trim();
         String subject = (String) examSubjectCombo.getSelectedItem();
         int duration = (Integer) examDurationSpinner.getValue();
@@ -1018,6 +1052,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void checkReadiness() {
+        if (!client.isConnected()) return;
         String examId = monitorExamIdField.getText().trim();
         if (examId.isEmpty()) return;
 
@@ -1044,6 +1079,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void refreshMonitor() {
+        if (!client.isConnected()) return;
         String examId = monitorExamIdField.getText().trim();
         if (examId.isEmpty()) return;
 
@@ -1092,6 +1128,9 @@ public class LecturerMainFrame extends JFrame {
         exportProgressBar.setPreferredSize(new Dimension(160, 24));
         exportProgressBar.setVisible(false);
         topBar.add(exportProgressBar);
+
+        serverControls.add(loadScoreBtn);
+        serverControls.add(exportCsvButton);
 
         panel.add(topBar, BorderLayout.NORTH);
 
@@ -1151,6 +1190,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void loadScoresAndStats() {
+        if (!client.isConnected()) return;
         String examId = scoreExamIdField.getText().trim();
         if (examId.isEmpty()) return;
 
@@ -1205,6 +1245,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void exportScoresCsv() {
+        if (!client.isConnected()) return;
         String examId = scoreExamIdField.getText().trim();
         if (examId.isEmpty()) return;
 
@@ -1260,7 +1301,7 @@ public class LecturerMainFrame extends JFrame {
 
                 SwingUtilities.invokeLater(() -> {
                     exportProgressBar.setVisible(false);
-                    exportCsvButton.setEnabled(true);
+                    exportCsvButton.setEnabled(client.isConnected());
                     JOptionPane.showMessageDialog(this,
                             String.format("Xuất thành công %d bản ghi bảng điểm ra file:\n%s", scores.size(), targetFile.getAbsolutePath()),
                             "Xuất Excel thành công", JOptionPane.INFORMATION_MESSAGE);
@@ -1268,14 +1309,14 @@ public class LecturerMainFrame extends JFrame {
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     exportProgressBar.setVisible(false);
-                    exportCsvButton.setEnabled(true);
+                    exportCsvButton.setEnabled(client.isConnected());
                     JOptionPane.showMessageDialog(this, "Lỗi ghi file CSV: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
                 });
             }
         }).exceptionally(ex -> {
             SwingUtilities.invokeLater(() -> {
                 exportProgressBar.setVisible(false);
-                exportCsvButton.setEnabled(true);
+                exportCsvButton.setEnabled(client.isConnected());
                 String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
                 JOptionPane.showMessageDialog(this, "Lỗi xuất bảng điểm: " + errMsg, "Lỗi", JOptionPane.ERROR_MESSAGE);
             });
@@ -1314,6 +1355,8 @@ public class LecturerMainFrame extends JFrame {
         filterGroup.add(filterLbl);
         filterGroup.add(retakeStatusFilterCombo);
         filterGroup.add(refreshRetakeBtn);
+        serverControls.add(retakeStatusFilterCombo);
+        serverControls.add(refreshRetakeBtn);
         topBar.add(filterGroup, BorderLayout.EAST);
         panel.add(topBar, BorderLayout.NORTH);
 
@@ -1381,6 +1424,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void loadRetakeRequests() {
+        if (!client.isConnected()) return;
         if (refreshRetakeBtn != null) refreshRetakeBtn.setEnabled(false);
 
         String statusFilter = "ALL";
@@ -1393,7 +1437,7 @@ public class LecturerMainFrame extends JFrame {
 
         client.listRetakeRequests(null, statusFilter)
                 .thenAccept(list -> SwingUtilities.invokeLater(() -> {
-                    if (refreshRetakeBtn != null) refreshRetakeBtn.setEnabled(true);
+                    if (refreshRetakeBtn != null) refreshRetakeBtn.setEnabled(client.isConnected());
                     currentRetakeRequests = list != null ? list : new ArrayList<>();
                     retakeTableModel.setRowCount(0);
 
@@ -1422,7 +1466,7 @@ public class LecturerMainFrame extends JFrame {
                 }))
                 .exceptionally(ex -> {
                     SwingUtilities.invokeLater(() -> {
-                        if (refreshRetakeBtn != null) refreshRetakeBtn.setEnabled(true);
+                        if (refreshRetakeBtn != null) refreshRetakeBtn.setEnabled(client.isConnected());
                         String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
                         JOptionPane.showMessageDialog(this, "Lỗi tải danh sách xin thi lại: " + errMsg,
                                 "Thông báo", JOptionPane.ERROR_MESSAGE);
@@ -1433,7 +1477,7 @@ public class LecturerMainFrame extends JFrame {
 
     private void updateRetakeButtonState() {
         int row = retakeTable != null ? retakeTable.getSelectedRow() : -1;
-        if (row < 0 || row >= currentRetakeRequests.size()) {
+        if (!client.isConnected() || row < 0 || row >= currentRetakeRequests.size()) {
             if (approveRetakeBtn != null) approveRetakeBtn.setEnabled(false);
             if (rejectRetakeBtn != null) rejectRetakeBtn.setEnabled(false);
             return;
@@ -1447,6 +1491,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void onApproveRetakeClicked() {
+        if (!client.isConnected()) return;
         int row = retakeTable.getSelectedRow();
         if (row < 0 || row >= currentRetakeRequests.size()) return;
 
@@ -1487,6 +1532,7 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void onRejectRetakeClicked() {
+        if (!client.isConnected()) return;
         int row = retakeTable.getSelectedRow();
         if (row < 0 || row >= currentRetakeRequests.size()) return;
 
@@ -1560,6 +1606,9 @@ public class LecturerMainFrame extends JFrame {
     }
 
     private void logout() {
+        if (connectionGuard != null) {
+            connectionGuard.detach();
+        }
         client.disconnect();
         this.dispose();
         loginFrame.setVisible(true);

@@ -6,6 +6,7 @@ import vn.edu.hau.exam.client.ExamClient;
 import vn.edu.hau.exam.common.dto.ExamItemDto;
 import vn.edu.hau.exam.common.dto.ExamListResponse;
 import vn.edu.hau.exam.common.dto.StartExamResponse;
+import vn.edu.hau.exam.ui.util.ConnectionGuard;
 import vn.edu.hau.exam.ui.util.UITheme;
 import vn.edu.hau.exam.ui.view.LoginFrame;
 
@@ -41,16 +42,25 @@ public class StudentMainFrame extends JFrame {
     private JLabel userInfoLabel;
 
     private List<ExamItemDto> currentExams = new ArrayList<>();
+    private final List<JComponent> serverControls = new ArrayList<>();
+    private ConnectionGuard connectionGuard;
+    private String baseTitle;
 
     public StudentMainFrame(ExamClient client, LoginFrame loginFrame) {
         this.client = client;
         this.loginFrame = loginFrame;
         initUI();
+        connectionGuard = ConnectionGuard.attach(
+                this, client, baseTitle, serverControls,
+                connected -> updateButtonState(),
+                this::loadExams
+        );
         loadExams();
     }
 
     private void initUI() {
-        setTitle("Cổng Thi Trực Tuyến - Thí Sinh: " + client.getCurrentFullName());
+        baseTitle = "Cổng Thi Trực Tuyến - Thí Sinh: " + client.getCurrentFullName();
+        setTitle(baseTitle);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1040, 640);
         setLocationRelativeTo(null);
@@ -109,6 +119,11 @@ public class StudentMainFrame extends JFrame {
 
         refreshButton = UITheme.createSecondaryButton("Làm mới");
         refreshButton.addActionListener(e -> loadExams());
+
+        serverControls.add(statusFilterCombo);
+        serverControls.add(searchField);
+        serverControls.add(searchBtn);
+        serverControls.add(refreshButton);
 
         toolBar.add(filterLabel);
         toolBar.add(statusFilterCombo);
@@ -181,6 +196,9 @@ public class StudentMainFrame extends JFrame {
     }
 
     public void loadExams() {
+        if (!client.isConnected()) {
+            return;
+        }
         int selectedIndex = statusFilterCombo.getSelectedIndex();
         String filter = "ALL";
         switch (selectedIndex) {
@@ -199,13 +217,13 @@ public class StudentMainFrame extends JFrame {
         client.listExams(kw.isEmpty() ? null : kw, filter, 1, 50, true)
                 .thenAccept(response -> {
                     SwingUtilities.invokeLater(() -> {
-                        refreshButton.setEnabled(true);
+                        refreshButton.setEnabled(client.isConnected());
                         populateTable(response);
                     });
                 })
                 .exceptionally(ex -> {
                     SwingUtilities.invokeLater(() -> {
-                        refreshButton.setEnabled(true);
+                        refreshButton.setEnabled(client.isConnected());
                         String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
                         JOptionPane.showMessageDialog(this, "Lỗi tải danh sách ca thi: " + errMsg,
                                 "Thông báo lỗi", JOptionPane.ERROR_MESSAGE);
@@ -262,7 +280,7 @@ public class StudentMainFrame extends JFrame {
 
     private void updateButtonState() {
         int row = examsTable.getSelectedRow();
-        if (row < 0 || row >= currentExams.size()) {
+        if (!client.isConnected() || row < 0 || row >= currentExams.size()) {
             startExamButton.setEnabled(false);
             requestRetakeButton.setEnabled(false);
             return;
@@ -293,6 +311,7 @@ public class StudentMainFrame extends JFrame {
     }
 
     private void onRequestRetakeClicked() {
+        if (!client.isConnected()) return;
         int row = examsTable.getSelectedRow();
         if (row < 0 || row >= currentExams.size()) return;
 
@@ -339,6 +358,7 @@ public class StudentMainFrame extends JFrame {
     }
 
     private void onStartExamClicked() {
+        if (!client.isConnected()) return;
         int row = examsTable.getSelectedRow();
         if (row < 0 || row >= currentExams.size()) return;
 
@@ -384,6 +404,9 @@ public class StudentMainFrame extends JFrame {
     }
 
     private void logout() {
+        if (connectionGuard != null) {
+            connectionGuard.detach();
+        }
         client.disconnect();
         this.dispose();
         loginFrame.setVisible(true);

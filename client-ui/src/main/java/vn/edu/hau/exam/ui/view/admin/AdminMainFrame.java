@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.client.ExamClient;
 import vn.edu.hau.exam.common.dto.*;
 import vn.edu.hau.exam.common.enums.UserRole;
+import vn.edu.hau.exam.ui.util.ConnectionGuard;
 import vn.edu.hau.exam.ui.util.UITheme;
 import vn.edu.hau.exam.ui.view.LoginFrame;
 
@@ -56,18 +57,32 @@ public class AdminMainFrame extends JFrame {
     private JTable logTable;
     private DefaultTableModel logTableModel;
 
+    private final List<JComponent> serverControls = new ArrayList<>();
+    private ConnectionGuard connectionGuard;
+    private String baseTitle;
+
     public AdminMainFrame(ExamClient client, LoginFrame loginFrame) {
         this.client = client;
         this.loginFrame = loginFrame;
 
         initUI();
+        connectionGuard = ConnectionGuard.attach(
+                this, client, baseTitle, serverControls,
+                null,
+                () -> {
+                    refreshClusterStatus();
+                    loadUsers();
+                    loadLogs();
+                }
+        );
         refreshClusterStatus();
         loadUsers();
         loadLogs();
     }
 
     private void initUI() {
-        setTitle("Cổng Quản Trị Hệ Thống - Quản Trị Viên: " + client.getCurrentFullName());
+        baseTitle = "Cổng Quản Trị Hệ Thống - Quản Trị Viên: " + client.getCurrentFullName();
+        setTitle(baseTitle);
         setSize(1220, 770);
         setMinimumSize(new Dimension(1050, 680));
         setLocationRelativeTo(null);
@@ -148,6 +163,10 @@ public class AdminMainFrame extends JFrame {
         refreshBtn.addActionListener(e -> refreshClusterStatus());
         controlPanel.add(refreshBtn);
 
+        serverControls.add(algoSelectorCombo);
+        serverControls.add(applyAlgoBtn);
+        serverControls.add(refreshBtn);
+
         topBox.add(controlPanel, BorderLayout.EAST);
         panel.add(topBox, BorderLayout.NORTH);
 
@@ -195,6 +214,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void refreshClusterStatus() {
+        if (!client.isConnected()) return;
         client.getAdminStatus()
                 .thenAccept(data -> SwingUtilities.invokeLater(() -> {
                     if (data == null) return;
@@ -242,6 +262,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void applyAlgorithm() {
+        if (!client.isConnected()) return;
         int idx = algoSelectorCombo.getSelectedIndex();
         String selectedAlgo = (idx == 0) ? "ROUND_ROBIN" : "WEIGHTED_LEAST_CONNECTIONS";
         String algoVN = (idx == 0) ? "Xoay vòng tuần tự" : "Ít kết nối nhất theo trọng số";
@@ -313,6 +334,15 @@ public class AdminMainFrame extends JFrame {
         importCsvBtn.addActionListener(e -> importUsersFromCsv());
         rightActions.add(importCsvBtn);
 
+        serverControls.add(roleFilterCombo);
+        serverControls.add(userSearchField);
+        serverControls.add(searchBtn);
+        serverControls.add(addBtn);
+        serverControls.add(editBtn);
+        serverControls.add(resetPwdBtn);
+        serverControls.add(toggleLockBtn);
+        serverControls.add(importCsvBtn);
+
         topBar.add(leftFilters, BorderLayout.WEST);
         topBar.add(rightActions, BorderLayout.EAST);
         panel.add(topBar, BorderLayout.NORTH);
@@ -353,6 +383,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void loadUsers() {
+        if (!client.isConnected()) return;
         int roleIdx = roleFilterCombo.getSelectedIndex();
         String roleParam = null;
         if (roleIdx == 1) roleParam = "STUDENT";
@@ -395,6 +426,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void showAddUserDialog() {
+        if (!client.isConnected()) return;
         JDialog dialog = new JDialog(this, "Thêm Người Dùng Mới", true);
         dialog.setSize(440, 360);
         dialog.setLocationRelativeTo(this);
@@ -470,6 +502,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void showEditUserDialog() {
+        if (!client.isConnected()) return;
         int row = userTable.getSelectedRow();
         if (row < 0 || row >= currentUsers.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một người dùng để sửa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -541,6 +574,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void showResetPasswordDialog() {
+        if (!client.isConnected()) return;
         int row = userTable.getSelectedRow();
         if (row < 0 || row >= currentUsers.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn người dùng cần đặt lại mật khẩu!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -571,6 +605,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void toggleLockUser() {
+        if (!client.isConnected()) return;
         int row = userTable.getSelectedRow();
         if (row < 0 || row >= currentUsers.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn người dùng cần khóa/mở khóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -603,6 +638,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void importUsersFromCsv() {
+        if (!client.isConnected()) return;
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Chọn file danh sách tài khoản CSV");
         int res = fileChooser.showOpenDialog(this);
@@ -691,6 +727,10 @@ public class AdminMainFrame extends JFrame {
         queryBtn.addActionListener(e -> loadLogs());
         filterBar.add(queryBtn);
 
+        serverControls.add(logTypeCombo);
+        serverControls.add(logKeywordField);
+        serverControls.add(queryBtn);
+
         panel.add(filterBar, BorderLayout.NORTH);
 
         // Bảng logs
@@ -712,6 +752,7 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void loadLogs() {
+        if (!client.isConnected()) return;
         int logIdx = logTypeCombo.getSelectedIndex();
         String logType = null;
         if (logIdx == 1) logType = "DISTRIBUTION";
@@ -770,6 +811,9 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void logout() {
+        if (connectionGuard != null) {
+            connectionGuard.detach();
+        }
         client.disconnect();
         this.dispose();
         loginFrame.setVisible(true);
