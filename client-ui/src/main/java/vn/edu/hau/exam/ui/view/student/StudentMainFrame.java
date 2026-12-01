@@ -3,7 +3,6 @@ package vn.edu.hau.exam.ui.view.student;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.client.ExamClient;
-import vn.edu.hau.exam.client.storage.LocalAttemptData;
 import vn.edu.hau.exam.common.dto.ExamItemDto;
 import vn.edu.hau.exam.common.dto.ExamListResponse;
 import vn.edu.hau.exam.common.dto.StartExamResponse;
@@ -19,7 +18,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Giao diện chính dành cho Thí sinh / Sinh viên.
@@ -49,7 +47,6 @@ public class StudentMainFrame extends JFrame {
         this.loginFrame = loginFrame;
         initUI();
         loadExams();
-        checkIncompleteAttempt();
     }
 
     private void initUI() {
@@ -384,33 +381,6 @@ public class StudentMainFrame extends JFrame {
         ExamTakingFrame takingFrame = new ExamTakingFrame(client, startResp, this);
         takingFrame.setVisible(true);
         this.setVisible(false);
-    }
-
-    private void checkIncompleteAttempt() {
-        Optional<LocalAttemptData> incompleteOpt = client.checkIncompleteAttempt();
-        if (incompleteOpt.isPresent()) {
-            LocalAttemptData incomplete = incompleteOpt.get();
-            long now = System.currentTimeMillis();
-            if (incomplete.getDeadline() > now) {
-                int res = JOptionPane.showConfirmDialog(this,
-                        String.format("Hệ thống phát hiện bạn có bài thi '%s' đang làm dở!\nBạn có muốn tiếp tục làm bài thi này không?",
-                                incomplete.getExamTitle()),
-                        "Khôi phục bài làm dở", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-
-                if (res == JOptionPane.YES_OPTION) {
-                    client.startExam(incomplete.getExamId())
-                            .thenAccept(startResp -> SwingUtilities.invokeLater(() -> openExamTakingWindow(startResp)))
-                            .exceptionally(ex -> {
-                                SwingUtilities.invokeLater(() -> {
-                                    String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                                    JOptionPane.showMessageDialog(this,
-                                            "Lỗi khôi phục bài thi: " + errMsg, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                                });
-                                return null;
-                            });
-                }
-            }
-        }
     }
 
     private void logout() {

@@ -24,7 +24,7 @@ import java.util.List;
  * Modern Swing in-exam interface for Students.
  * Features:
  * - Dynamic countdown timer synced with server clock
- * - Save status indicator (persisted locally and synced via TCP)
+ * - Save status indicator (synced via TCP)
  * - Non-blocking offline reconnect banner
  * - Interactive Question Palette (1..N) with status colors
  * - Radio options selection with immediate dirty tracking
@@ -356,7 +356,7 @@ public class ExamTakingFrame extends JFrame {
             public void onDisconnected(String reason) {
                 SwingUtilities.invokeLater(() -> {
                     offlineBannerPanel.setVisible(true);
-                    offlineBannerLabel.setText("⚠️ Mất kết nối mạng! Dữ liệu của bạn đang được lưu an toàn trên máy cục bộ.");
+                    offlineBannerLabel.setText("⚠️ Mất kết nối mạng! Đang tự động kết nối lại tới máy chủ...");
                 });
             }
         };

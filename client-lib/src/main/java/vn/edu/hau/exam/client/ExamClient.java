@@ -7,8 +7,6 @@ import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.client.cache.ExamsPageCache;
 import vn.edu.hau.exam.client.event.ExamClientListener;
 import vn.edu.hau.exam.client.net.SocketConnection;
-import vn.edu.hau.exam.client.storage.LocalAttemptData;
-import vn.edu.hau.exam.client.storage.LocalAttemptStorage;
 import vn.edu.hau.exam.common.dto.AnswerItemDto;
 import vn.edu.hau.exam.common.dto.AuthToken;
 import vn.edu.hau.exam.common.dto.BatchUserResultDto;
@@ -44,7 +42,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -78,7 +75,6 @@ public class ExamClient {
 
     private final List<ExamClientListener> listeners = new CopyOnWriteArrayList<>();
     private final ExamsPageCache pageCache = new ExamsPageCache();
-    private final LocalAttemptStorage localStorage;
 
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(3, r -> {
         Thread t = new Thread(r, "exam-client-scheduler");
@@ -123,11 +119,6 @@ public class ExamClient {
     private volatile boolean autoReconnectEnabled = true;
 
     public ExamClient() {
-        this(new LocalAttemptStorage());
-    }
-
-    public ExamClient(LocalAttemptStorage localStorage) {
-        this.localStorage = localStorage;
     }
 
     // ==========================================
@@ -136,7 +127,6 @@ public class ExamClient {
 
     /**
      * Connect to Load Balancer / Server.
-     * Performs 3 PINGs to determine minimum RTT and calculate clock offset.
      * Starts periodic 5s PING keepalive.
      */
     public synchronized CompletableFuture<Void> connect(String targetHost, int targetPort) {
@@ -157,9 +147,6 @@ public class ExamClient {
                 for (ExamClientListener listener : listeners) {
                     listener.onConnected(host, port);
                 }
-
-                // Initial Clock Sync: PING 3 times, pick min RTT
-                performInitialClockSync();
 
                 // Start periodic 5s PING task
                 startPeriodicPing();
@@ -208,37 +195,8 @@ public class ExamClient {
     }
 
     // ==========================================
-    // 2. Clock Sync & Periodic PING
+    // 2. Periodic PING Heartbeat
     // ==========================================
-
-    private void performInitialClockSync() {
-        long minRtt = Long.MAX_VALUE;
-        long bestOffset = 0L;
-
-        for (int i = 0; i < 3; i++) {
-            try {
-                long tSend = System.currentTimeMillis();
-                Message pingReq = Message.request(MessageType.PING, "PING-" + UUID.randomUUID());
-                Message pongResp = connection.sendRequest(pingReq, 3).get(3, TimeUnit.SECONDS);
-                long tRecv = System.currentTimeMillis();
-                long rtt = tRecv - tSend;
-
-                Long serverTime = pongResp.getServerTime();
-                if (serverTime != null && rtt < minRtt) {
-                    minRtt = rtt;
-                    bestOffset = serverTime - (tSend + tRecv) / 2;
-                }
-                Thread.sleep(50);
-            } catch (Exception e) {
-                log.warn("Clock sync ping #{} failed: {}", i + 1, e.getMessage());
-            }
-        }
-
-        if (minRtt < Long.MAX_VALUE) {
-            this.clockOffset = bestOffset;
-            log.info("Clock synchronized: minRTT={}ms, offset={}ms", minRtt, clockOffset);
-        }
-    }
 
     private synchronized void startPeriodicPing() {
         stopPeriodicPing();
@@ -388,7 +346,6 @@ public class ExamClient {
                     listener.onConnected(host, port);
                 }
 
-                performInitialClockSync();
                 startPeriodicPing();
 
                 // If user was logged in, resume session
@@ -607,6 +564,10 @@ public class ExamClient {
         this.isSubmitted.set(false);
         this.cachedSubmitResult = null;
 
+        if (startResp.getServerTime() > 0) {
+            this.clockOffset = startResp.getServerTime() - System.currentTimeMillis();
+        }
+
         // Restore previously answered questions if recovered
         if (startResp.getQuestions() != null) {
             for (QuestionDto q : startResp.getQuestions()) {
@@ -617,10 +578,7 @@ public class ExamClient {
             }
         }
 
-        // Save local snapshot
-        persistLocalSnapshot();
-
-        // Launch 3 background tasks: Clock timer, auto-save, notification listener
+        // Launch background tasks: Clock timer & auto-save
         startExamBackgroundTasks();
 
         pageCache.invalidateAll();
@@ -628,8 +586,7 @@ public class ExamClient {
     }
 
     /**
-     * Set/update student answer for a question.
-     * Updates in-memory state, sets dirty flag, and asynchronously saves snapshot to local disk.
+     * Set/update student answer for a question in memory and mark as dirty.
      */
     public void setAnswer(String questionId, String optionId, boolean isMarked) {
         if (!isExamActive.get() || isSubmitted.get()) {
@@ -639,9 +596,6 @@ public class ExamClient {
         AnswerItemDto item = new AnswerItemDto(questionId, optionId, isMarked);
         answersMap.put(questionId, item);
         dirtyQuestionIds.add(questionId);
-
-        // Async save to local disk
-        persistLocalSnapshot();
     }
 
     /**
@@ -746,9 +700,6 @@ public class ExamClient {
                 SubmitResultDto result = JsonUtil.convertValue(resp.getPayload(), SubmitResultDto.class);
                 this.cachedSubmitResult = result;
                 this.isExamActive.set(false);
-
-                // Clean up local disk storage
-                localStorage.deleteAttempt(attemptId);
                 pageCache.invalidateAll();
 
                 log.info("Exam submitted successfully: attemptId={}, score={}", attemptId, result != null ? result.getScore() : null);
@@ -833,19 +784,6 @@ public class ExamClient {
             autoSaveTask.cancel(true);
             autoSaveTask = null;
         }
-    }
-
-    private void persistLocalSnapshot() {
-        if (activeAttemptId == null) {
-            return;
-        }
-        LocalAttemptData snapshot = new LocalAttemptData(
-                activeAttemptId, activeExamId, activeExamTitle, activeSubject,
-                activeDurationMinutes, 0L, activeDeadlineEpochMs,
-                sessionToken
-        );
-        snapshot.setAnswers(new HashMap<>(answersMap));
-        localStorage.saveAttemptAsync(snapshot);
     }
 
     private void notifySaveStatus(String statusText, boolean isError) {
@@ -1146,16 +1084,8 @@ public class ExamClient {
     }
 
     // ==========================================
-    // 10. Offline / Recovery Helpers
+    // 10. Active Exam State Helpers
     // ==========================================
-
-    public Optional<LocalAttemptData> checkIncompleteAttempt() {
-        return localStorage.findLatestIncompleteAttempt();
-    }
-
-    public LocalAttemptStorage getLocalStorage() {
-        return localStorage;
-    }
 
     public Map<String, AnswerItemDto> getAnswersMap() {
         return answersMap;
