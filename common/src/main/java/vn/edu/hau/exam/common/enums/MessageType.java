@@ -16,7 +16,6 @@ public enum MessageType {
     // Exam Flow
     LIST_EXAMS,
     START_EXAM,
-    QUEUED,
     SAVE_ANSWERS,
     SUBMIT,
     GET_RESULT,

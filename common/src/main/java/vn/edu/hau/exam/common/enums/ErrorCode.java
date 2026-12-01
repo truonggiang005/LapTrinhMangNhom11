@@ -17,7 +17,6 @@ public enum ErrorCode {
     ATTEMPT_EXPIRED(410, "ATTEMPT_EXPIRED", "Thời gian làm bài đã kết thúc"),
     IN_USE_BY_ACTIVE_EXAM(423, "IN_USE_BY_ACTIVE_EXAM", "Dữ liệu đang được sử dụng trong ca thi đang diễn ra"),
     EXAM_NOT_OPEN(425, "EXAM_NOT_OPEN", "Chưa tới giờ mở ca thi"),
-    BUSY(429, "BUSY", "Hệ thống đang bận, vui lòng thử lại sau"),
     INTERNAL(500, "INTERNAL", "Lỗi nội bộ hệ thống"),
     NO_SERVER_AVAILABLE(503, "NO_SERVER_AVAILABLE", "Không có Server nào khả dụng");
 

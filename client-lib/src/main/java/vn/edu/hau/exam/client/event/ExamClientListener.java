@@ -43,11 +43,6 @@ public interface ExamClientListener {
     void onSaveStatusChanged(String statusText, boolean isError);
 
     /**
-     * Fired when START_EXAM request is queued at Load Balancer.
-     */
-    void onQueuePosition(int position, int estimatedWaitSeconds);
-
-    /**
      * Fired when Load Balancer switches client to a backup server due to failover.
      */
     void onServerSwitching(String reason);

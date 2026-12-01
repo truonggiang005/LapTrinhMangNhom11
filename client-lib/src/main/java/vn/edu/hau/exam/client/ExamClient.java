@@ -71,7 +71,6 @@ public class ExamClient {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private static final int[] RECONNECT_DELAYS = {1, 2, 4, 8, 16, 30};
-    private static final int MAX_BUSY_RETRIES = 3;
 
     private String host;
     private int port;
@@ -298,18 +297,6 @@ public class ExamClient {
             MessageType type = MessageType.valueOf(msg.getType());
             switch (type) {
                 case PONG -> lastPongReceivedTime.set(System.currentTimeMillis());
-                case QUEUED -> {
-                    int pos = 1;
-                    int waitSec = 3;
-                    if (msg.getPayload() != null) {
-                        JsonNode node = JsonUtil.readTree(JsonUtil.toJson(msg.getPayload()));
-                        if (node.has("position")) pos = node.get("position").asInt();
-                        if (node.has("estimatedWaitSeconds")) waitSec = node.get("estimatedWaitSeconds").asInt();
-                    }
-                    for (ExamClientListener listener : listeners) {
-                        listener.onQueuePosition(pos, waitSec);
-                    }
-                }
                 case SERVER_SWITCHING -> {
                     String reason = msg.getMessage() != null ? msg.getMessage() : "Máy chủ đang chuyển đổi, xin chờ...";
                     isPaused.set(true);
@@ -426,14 +413,10 @@ public class ExamClient {
     }
 
     // ==========================================
-    // 5. Request Execution with 429 BUSY Retries
+    // 5. Request Execution
     // ==========================================
 
     private CompletableFuture<Message> sendWithRetry(Message request) {
-        return sendWithRetry(request, 0);
-    }
-
-    private CompletableFuture<Message> sendWithRetry(Message request, int retryCount) {
         if (!isConnected()) {
             CompletableFuture<Message> f = new CompletableFuture<>();
             f.completeExceptionally(new ExamClientException(ErrorCode.NO_SERVER_AVAILABLE.getCode(), "Mất kết nối máy chủ. Đang thử kết nối lại..."));
@@ -446,25 +429,8 @@ public class ExamClient {
         }
 
         return connection.sendRequest(request).thenCompose(resp -> {
-            if (resp.getCode() != null && resp.getCode() == ErrorCode.BUSY.getCode()) {
-                int retryAfter = resp.getRetryAfter() != null ? resp.getRetryAfter() : 3;
-                if (retryCount < MAX_BUSY_RETRIES) {
-                    log.warn("Server is BUSY (429). Retrying attempt {}/{} in {}s...", retryCount + 1, MAX_BUSY_RETRIES, retryAfter);
-                    CompletableFuture<Message> delayedFuture = new CompletableFuture<>();
-                    scheduler.schedule(() -> {
-                        sendWithRetry(request, retryCount + 1).whenComplete((res, ex) -> {
-                            if (ex != null) delayedFuture.completeExceptionally(ex);
-                            else delayedFuture.complete(res);
-                        });
-                    }, retryAfter, TimeUnit.SECONDS);
-                    return delayedFuture;
-                } else {
-                    throw new ExamClientException(ErrorCode.BUSY.getCode(), "Hệ thống đang bận. Vui lòng thử lại sau.", retryAfter);
-                }
-            }
-
             if (resp.isError()) {
-                throw new ExamClientException(resp.getCode() != null ? resp.getCode() : 500, resp.getMessage(), resp.getRetryAfter());
+                throw new ExamClientException(resp.getCode() != null ? resp.getCode() : 500, resp.getMessage());
             }
 
             return CompletableFuture.completedFuture(resp);
@@ -608,7 +574,7 @@ public class ExamClient {
     }
 
     /**
-     * Start or resume an exam attempt. Handles QUEUED responses and launches background tasks.
+     * Start or resume an exam attempt and launch background tasks.
      */
     public CompletableFuture<StartExamResponse> startExam(String examId) {
         Message req = Message.request(MessageType.START_EXAM, UUID.randomUUID().toString());

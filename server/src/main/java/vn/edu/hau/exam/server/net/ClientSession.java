@@ -91,8 +91,8 @@ public class ClientSession implements Runnable {
                 sendMessage(response);
             });
         } catch (RejectedExecutionException e) {
-            log.warn("Business thread pool saturated. Returning 429 BUSY to {}", context.getRemoteAddress());
-            sendMessage(Message.busy(type, request.getRequestId(), 3));
+            log.warn("Business thread pool saturated. Returning 500 INTERNAL to {}", context.getRemoteAddress());
+            sendMessage(Message.error(type, request.getRequestId(), ErrorCode.INTERNAL, "Hệ thống đang bận, vui lòng thử lại sau"));
         }
     }
 

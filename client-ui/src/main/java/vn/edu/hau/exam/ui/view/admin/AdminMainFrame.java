@@ -39,7 +39,6 @@ public class AdminMainFrame extends JFrame {
     // --- Tab 1: Cụm máy chủ & Điều phối tải ---
     private JLabel currentAlgoLabel;
     private JLabel activeSessionsLabel;
-    private JLabel queuedRequestsLabel;
     private JComboBox<String> algoSelectorCombo;
     private JTable serverTable;
     private DefaultTableModel serverTableModel;
@@ -124,16 +123,14 @@ public class AdminMainFrame extends JFrame {
         JPanel topBox = new JPanel(new BorderLayout(16, 0));
         topBox.setBackground(Color.WHITE);
 
-        JPanel infoCards = new JPanel(new GridLayout(1, 3, 12, 0));
+        JPanel infoCards = new JPanel(new GridLayout(1, 2, 12, 0));
         infoCards.setBackground(Color.WHITE);
 
         currentAlgoLabel = new JLabel("Xoay vòng tuần tự", SwingConstants.CENTER);
         activeSessionsLabel = new JLabel("0", SwingConstants.CENTER);
-        queuedRequestsLabel = new JLabel("0", SwingConstants.CENTER);
 
         infoCards.add(createMiniCard("Thuật Toán Điều Phối Hiện Tại", currentAlgoLabel, UITheme.PRIMARY_COLOR));
         infoCards.add(createMiniCard("Phiên Kết Nối Đang Hoạt Động", activeSessionsLabel, UITheme.SUCCESS_COLOR));
-        infoCards.add(createMiniCard("Yêu Cầu Chờ Trong Hàng Đợi", queuedRequestsLabel, UITheme.WARNING_COLOR));
         topBox.add(infoCards, BorderLayout.CENTER);
 
         JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
@@ -214,9 +211,6 @@ public class AdminMainFrame extends JFrame {
                     }
                     if (data.containsKey("activeSessions")) {
                         activeSessionsLabel.setText(String.valueOf(data.get("activeSessions")));
-                    }
-                    if (data.containsKey("queuedRequests")) {
-                        queuedRequestsLabel.setText(String.valueOf(data.get("queuedRequests")));
                     }
 
                     serverTableModel.setRowCount(0);

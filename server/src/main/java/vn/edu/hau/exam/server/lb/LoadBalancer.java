@@ -38,12 +38,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Load Balancer running in Server 1 process on port 9000.
  * Core responsibilities:
- * - Listens on port 9000, limits to 500 connections (429 BUSY + retryAfter).
+ * - Listens on port 9000, limits to 500 connections (500 INTERNAL when overloaded).
  * - 4 Server state table (UNKNOWN/UP/DOWN), 1s heartbeat PING thread (3 missed -> DOWN, 3 PONGs -> UP, 30s warmup).
  * - Load balancing algorithms: Round Robin and Weighted Least Connections (hot-swappable via ADMIN_SET_ALGO).
  * - Session registry (enforcing 409 SESSION_IN_EXAM, SESSION_REPLACED, RESUME_SESSION).
  * - Sticky exam registry (Invariant 8).
- * - FIFO queue for START_EXAM (max 50 concurrent, QUEUED notices every 3s).
  * - Admin monitoring: ADMIN_STATUS, STATUS_REQUEST, LOG_QUERY.
  */
 public class LoadBalancer {
@@ -67,7 +66,6 @@ public class LoadBalancer {
     private final ServerSelector serverSelector = new ServerSelector();
     private final SessionRegistry sessionRegistry = new SessionRegistry();
     private final ExamRegistry examRegistry = new ExamRegistry();
-    private final StartExamQueueManager startExamQueueManager = new StartExamQueueManager();
     private final DistributionLogger distributionLogger = new DistributionLogger();
     private final AtomicInteger failoverCount = new AtomicInteger(0);
 
@@ -126,7 +124,6 @@ public class LoadBalancer {
         if (running.compareAndSet(true, false)) {
             log.info("Stopping Load Balancer...");
             heartbeatScheduler.shutdown();
-            startExamQueueManager.shutdown();
             connectionPool.close();
             clientHandlerPool.shutdown();
 
@@ -152,9 +149,9 @@ public class LoadBalancer {
 
                 int currentConns = activeConnections.incrementAndGet();
                 if (currentConns > MAX_CONNECTIONS) {
-                    log.warn("Connection limit exceeded ({}/{}). Rejecting with 429 BUSY.", currentConns, MAX_CONNECTIONS);
+                    log.warn("Connection limit exceeded ({}/{}). Rejecting with 500 INTERNAL.", currentConns, MAX_CONNECTIONS);
                     activeConnections.decrementAndGet();
-                    rejectBusy(clientSocket);
+                    rejectOverloaded(clientSocket);
                     continue;
                 }
 
@@ -167,10 +164,11 @@ public class LoadBalancer {
         }
     }
 
-    private void rejectBusy(Socket socket) {
+    private void rejectOverloaded(Socket socket) {
         try (socket; BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8))) {
-            Message busyMsg = Message.busy("SYSTEM", "BUSY-" + System.currentTimeMillis(), 3);
-            writer.write(JsonUtil.toJson(busyMsg) + "\n");
+            Message errMsg = Message.error("SYSTEM", "OVERLOAD-" + System.currentTimeMillis(),
+                    ErrorCode.INTERNAL, "Hệ thống đang quá tải, vui lòng thử lại sau");
+            writer.write(JsonUtil.toJson(errMsg) + "\n");
             writer.flush();
         } catch (IOException ignored) {}
     }
@@ -256,7 +254,7 @@ public class LoadBalancer {
             return;
         }
 
-        // 6. Handle START_EXAM (Sticky check + FIFO queue)
+        // 6. Handle START_EXAM
         if (MessageType.START_EXAM.name().equalsIgnoreCase(typeStr)) {
             handleStartExamRequest(req, socket, writer, startTime);
             return;
@@ -407,19 +405,13 @@ public class LoadBalancer {
             }
         }
 
-        // New attempt: pass through FIFO queue manager
-        final String finalUserId = userId;
-        final String finalExamId = examId;
-
-        startExamQueueManager.submitOrQueue(req, writer, readyReq -> {
-            Optional<BackendServerInfo> selected = serverSelector.selectServer(backendServers);
-            if (selected.isEmpty()) {
-                sendResponse(writer, Message.error(MessageType.START_EXAM, readyReq.getRequestId(), ErrorCode.NO_SERVER_AVAILABLE));
-                startExamQueueManager.onStartExamCompleted();
-                return;
-            }
-            forwardStartExam(readyReq, selected.get(), finalUserId, finalExamId, writer, startTime);
-        });
+        // New attempt: select server directly without FIFO queue
+        Optional<BackendServerInfo> selected = serverSelector.selectServer(backendServers);
+        if (selected.isEmpty()) {
+            sendResponse(writer, Message.error(MessageType.START_EXAM, req.getRequestId(), ErrorCode.NO_SERVER_AVAILABLE));
+            return;
+        }
+        forwardStartExam(req, selected.get(), userId, examId, writer, startTime);
     }
 
     private void forwardStartExam(Message req, BackendServerInfo target, String userId, String examId, BufferedWriter writer, long startTime) {
@@ -427,7 +419,6 @@ public class LoadBalancer {
 
         connectionPool.forward(target.getServerId(), req).whenComplete((resp, ex) -> {
             target.decrementConnections();
-            startExamQueueManager.onStartExamCompleted();
             long duration = System.currentTimeMillis() - startTime;
 
             if (ex != null || resp == null) {
@@ -730,8 +721,6 @@ public class LoadBalancer {
         Map<String, Object> payload = new HashMap<>();
         payload.put("algorithm", serverSelector.getAlgorithm().name());
         payload.put("totalConnections", activeConnections.get());
-        payload.put("queuedStartExams", startExamQueueManager.getQueueLength());
-        payload.put("activeStartExams", startExamQueueManager.getActiveCount());
         payload.put("failoverCount", failoverCount.get());
         payload.put("downServers", getDownServerIds());
 
@@ -851,10 +840,6 @@ public class LoadBalancer {
 
     public ExamRegistry getExamRegistry() {
         return examRegistry;
-    }
-
-    public StartExamQueueManager getStartExamQueueManager() {
-        return startExamQueueManager;
     }
 
     public DistributionLogger getDistributionLogger() {

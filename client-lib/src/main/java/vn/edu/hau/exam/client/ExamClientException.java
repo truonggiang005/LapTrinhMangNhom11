@@ -8,27 +8,17 @@ import vn.edu.hau.exam.common.enums.ErrorCode;
 public class ExamClientException extends RuntimeException {
 
     private final int errorCode;
-    private final Integer retryAfter;
 
     public ExamClientException(int errorCode, String message) {
-        this(errorCode, message, null);
-    }
-
-    public ExamClientException(int errorCode, String message, Integer retryAfter) {
         super(message + " (code " + errorCode + ")");
         this.errorCode = errorCode;
-        this.retryAfter = retryAfter;
     }
 
     public ExamClientException(ErrorCode errorCode) {
-        this(errorCode.getCode(), errorCode.getDefaultMessage(), null);
+        this(errorCode.getCode(), errorCode.getDefaultMessage());
     }
 
     public int getErrorCode() {
         return errorCode;
-    }
-
-    public Integer getRetryAfter() {
-        return retryAfter;
     }
 }

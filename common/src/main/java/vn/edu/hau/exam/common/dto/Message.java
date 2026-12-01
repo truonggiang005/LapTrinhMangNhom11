@@ -22,7 +22,6 @@ public class Message {
     private Integer code;         // Error code or 200
     private String message;
     private Long serverTime;
-    private Integer retryAfter;   // Seconds to wait before retry (for BUSY 429)
 
     public Message() {
     }
@@ -76,16 +75,6 @@ public class Message {
         Message msg = error(type.name(), requestId, errorCode, customMessage);
         msg.setPayload(payload);
         return msg;
-    }
-
-    public static Message busy(String type, String requestId, int retryAfterSeconds) {
-        Message msg = error(type, requestId, ErrorCode.BUSY);
-        msg.setRetryAfter(retryAfterSeconds);
-        return msg;
-    }
-
-    public static Message busy(MessageType type, String requestId, int retryAfterSeconds) {
-        return busy(type.name(), requestId, retryAfterSeconds);
     }
 
     public boolean isOk() {
@@ -188,14 +177,6 @@ public class Message {
 
     public void setServerTime(Long serverTime) {
         this.serverTime = serverTime;
-    }
-
-    public Integer getRetryAfter() {
-        return retryAfter;
-    }
-
-    public void setRetryAfter(Integer retryAfter) {
-        this.retryAfter = retryAfter;
     }
 
     @Override

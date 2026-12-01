@@ -35,10 +35,6 @@ public abstract class ExamClientAdapter implements ExamClientListener {
     }
 
     @Override
-    public void onQueuePosition(int position, int estimatedWaitSeconds) {
-    }
-
-    @Override
     public void onServerSwitching(String reason) {
     }
 

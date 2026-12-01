@@ -101,14 +101,6 @@ public class Config {
         return getIntProperty("lb.maxConnections", 500);
     }
 
-    public int getLbMaxParallelStartExam() {
-        return getIntProperty("lb.maxParallelStartExam", 50);
-    }
-
-    public long getLbQueueCheckIntervalMs() {
-        return getLongProperty("lb.queueCheckIntervalMs", 3000);
-    }
-
     // --- Server Specific Config (N = 1, 2, 3, 4) ---
 
     public String getServerId(int serverIndex) {
