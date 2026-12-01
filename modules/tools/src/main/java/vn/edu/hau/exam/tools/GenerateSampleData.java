@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.tool;
+package vn.edu.hau.exam.tools;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Công cụ Java khởi tạo dữ liệu mẫu cho hệ thống thi trắc nghiệm (HAU).
- * Xuất dữ liệu ra file SQL (db/sample_data.sql).
+ * Xuất dữ liệu ra file SQL (database/mysql/sample_data.sql).
  */
 public class GenerateSampleData {
 
@@ -20,14 +20,14 @@ public class GenerateSampleData {
     private record QuestionItem(String content, String optA, String optB, String optC, String optD, String correctOpt) {}
 
     public static void main(String[] args) {
-        String outputPath = args.length > 0 ? args[0] : "db/sample_data.sql";
+        String outputPath = args.length > 0 ? args[0] : "database/mysql/sample_data.sql";
         generateSqlFile(outputPath);
     }
 
     public static void generateSqlFile(String outputPath) {
         List<String> lines = new ArrayList<>();
         lines.add("-- =====================================================================");
-        lines.add("-- DỮ LIỆU MẪU KHỞI TẠO (db/sample_data.sql)");
+        lines.add("-- DỮ LIỆU MẪU KHỞI TẠO (database/mysql/sample_data.sql)");
         lines.add("-- 1 Admin, 2 Giảng viên, 20 Sinh viên, 50 Câu hỏi, 1 Ca thi (20 câu)");
         lines.add("-- Mật khẩu mặc định tất cả tài khoản: 123456");
         lines.add("-- =====================================================================\n");

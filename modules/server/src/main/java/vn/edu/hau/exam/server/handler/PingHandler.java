@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import vn.edu.hau.exam.common.dto.Message;
 import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.net.ExamServer;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.network.ExamServer;
+import vn.edu.hau.exam.server.network.SocketContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;

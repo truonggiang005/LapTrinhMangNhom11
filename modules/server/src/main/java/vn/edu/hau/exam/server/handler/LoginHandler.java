@@ -12,9 +12,9 @@ import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.model.User;
 import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.dao.AuditLogDao;
-import vn.edu.hau.exam.server.dao.UserDao;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.persistence.AuditLogDao;
+import vn.edu.hau.exam.server.persistence.UserDao;
+import vn.edu.hau.exam.server.network.SocketContext;
 
 import java.sql.Timestamp;
 import java.util.HashMap;

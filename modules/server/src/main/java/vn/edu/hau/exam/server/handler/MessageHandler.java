@@ -1,7 +1,7 @@
 package vn.edu.hau.exam.server.handler;
 
 import vn.edu.hau.exam.common.dto.Message;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.network.SocketContext;
 
 /**
  * Strategy interface for handling specific Message types.

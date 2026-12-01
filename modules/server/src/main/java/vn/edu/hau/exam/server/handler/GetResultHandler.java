@@ -12,8 +12,8 @@ import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.model.Attempt;
 import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.dao.AttemptDao;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.persistence.AttemptDao;
+import vn.edu.hau.exam.server.network.SocketContext;
 
 import java.util.Map;
 

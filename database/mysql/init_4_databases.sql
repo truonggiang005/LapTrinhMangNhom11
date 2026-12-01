@@ -18,6 +18,6 @@ CREATE DATABASE IF NOT EXISTS `exam_db_4` CHARACTER SET utf8mb4 COLLATE utf8mb4_
 -- FLUSH PRIVILEGES;
 
 -- LƯU Ý: Để nạp lược đồ và dữ liệu mẫu vào cả 4 database, bạn có thể chạy:
--- mysql -u root -p exam_db_1 < db/schema.sql
--- mysql -u root -p exam_db_1 < db/sample_data.sql
+-- mysql -u root -p exam_db_1 < database/mysql/schema.sql
+-- mysql -u root -p exam_db_1 < database/mysql/sample_data.sql
 -- (Tương tự cho exam_db_2, exam_db_3, exam_db_4)

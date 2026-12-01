@@ -3,7 +3,7 @@ package vn.edu.hau.exam.server.sync;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.config.Config;
-import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.persistence.DatabaseManager;
 import vn.edu.hau.exam.server.sync.model.SyncPeerStatus;
 import vn.edu.hau.exam.server.sync.model.SyncStatus;
 

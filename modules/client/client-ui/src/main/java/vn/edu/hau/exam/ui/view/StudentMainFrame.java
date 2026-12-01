@@ -1,66 +1,55 @@
-package vn.edu.hau.exam.ui.view.student;
+package vn.edu.hau.exam.ui.view;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import vn.edu.hau.exam.client.ExamClient;
-import vn.edu.hau.exam.common.dto.ExamItemDto;
-import vn.edu.hau.exam.common.dto.ExamListResponse;
 import vn.edu.hau.exam.common.dto.StartExamResponse;
-import vn.edu.hau.exam.ui.util.ConnectionGuard;
-import vn.edu.hau.exam.ui.util.UITheme;
-import vn.edu.hau.exam.ui.view.LoginFrame;
+import vn.edu.hau.exam.ui.common.UITheme;
+import vn.edu.hau.exam.ui.viewmodel.StudentMainViewModel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
+import java.beans.PropertyChangeEvent;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
- * Giao diện chính dành cho Thí sinh / Sinh viên.
- * Hiển thị danh sách ca thi được phân công, lọc trạng thái, tìm kiếm và tham gia thi.
+ * Giao diện chính dành cho Thí sinh / Sinh viên (View thuần túy theo mẫu MVVM).
+ * Chỉ dựng UI Swing, lắng nghe thay đổi trạng thái từ {@link StudentMainViewModel}
+ * và chuyển thao tác người dùng sang ViewModel.
  */
 public class StudentMainFrame extends JFrame {
 
-    private static final Logger log = LoggerFactory.getLogger(StudentMainFrame.class);
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("HH:mm dd/MM/yyyy");
-
-    private final ExamClient client;
-    private final LoginFrame loginFrame;
+    private final StudentMainViewModel viewModel;
+    private final Consumer<StartExamResponse> onOpenExam;
+    private final Runnable onLoggedOut;
 
     private JTable examsTable;
     private DefaultTableModel tableModel;
-    private JComboBox<String> statusFilterCombo;
+    private JComboBox<StudentMainViewModel.StatusFilter> statusFilterCombo;
     private JTextField searchField;
+    private JButton searchButton;
     private JButton startExamButton;
     private JButton requestRetakeButton;
     private JButton refreshButton;
     private JLabel userInfoLabel;
 
-    private List<ExamItemDto> currentExams = new ArrayList<>();
-    private final List<JComponent> serverControls = new ArrayList<>();
-    private ConnectionGuard connectionGuard;
-    private String baseTitle;
+    public StudentMainFrame(
+            StudentMainViewModel viewModel,
+            Consumer<StartExamResponse> onOpenExam,
+            Runnable onLoggedOut) {
+        this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
+        this.onOpenExam = onOpenExam;
+        this.onLoggedOut = onLoggedOut;
 
-    public StudentMainFrame(ExamClient client, LoginFrame loginFrame) {
-        this.client = client;
-        this.loginFrame = loginFrame;
         initUI();
-        connectionGuard = ConnectionGuard.attach(
-                this, client, baseTitle, serverControls,
-                connected -> updateButtonState(),
-                this::loadExams
-        );
-        loadExams();
+        bindViewModel();
+        viewModel.loadExams();
     }
 
     private void initUI() {
-        baseTitle = "Cổng Thi Trực Tuyến - Thí Sinh: " + client.getCurrentFullName();
-        setTitle(baseTitle);
+        setTitle(viewModel.getWindowTitle());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1040, 640);
         setLocationRelativeTo(null);
@@ -78,8 +67,7 @@ public class StudentMainFrame extends JFrame {
                 new EmptyBorder(12, 16, 12, 16)
         ));
 
-        userInfoLabel = new JLabel(String.format("Sinh viên: %s (%s) - Vai trò: Sinh viên",
-                client.getCurrentFullName(), client.getCurrentUsername()));
+        userInfoLabel = new JLabel(viewModel.getUserInfoText());
         userInfoLabel.setFont(UITheme.FONT_HEADER);
         userInfoLabel.setForeground(UITheme.TEXT_PRIMARY);
 
@@ -87,7 +75,7 @@ public class StudentMainFrame extends JFrame {
         headerRight.setBackground(Color.WHITE);
 
         JButton logoutButton = UITheme.createSecondaryButton("Đăng xuất");
-        logoutButton.addActionListener(e -> logout());
+        logoutButton.addActionListener(e -> viewModel.logout());
         headerRight.add(logoutButton);
 
         headerPanel.add(userInfoLabel, BorderLayout.WEST);
@@ -104,32 +92,25 @@ public class StudentMainFrame extends JFrame {
 
         JLabel filterLabel = new JLabel("Trạng thái ca thi:");
         filterLabel.setFont(UITheme.FONT_BOLD);
-        statusFilterCombo = new JComboBox<>(new String[]{
-                "TẤT CẢ", "Đang diễn ra", "Đang làm bài dở", "Chưa mở", "Đã nộp bài", "Đã kết thúc"
-        });
-        statusFilterCombo.addActionListener(e -> loadExams());
+        statusFilterCombo = new JComboBox<>(StudentMainViewModel.StatusFilter.values());
+        statusFilterCombo.addActionListener(e -> triggerLoadExams());
 
         JLabel searchLabel = new JLabel("Tìm kiếm:");
         searchLabel.setFont(UITheme.FONT_BOLD);
         searchField = new JTextField(16);
-        searchField.addActionListener(e -> loadExams());
+        searchField.addActionListener(e -> triggerLoadExams());
 
-        JButton searchBtn = UITheme.createSecondaryButton("Tìm kiếm");
-        searchBtn.addActionListener(e -> loadExams());
+        searchButton = UITheme.createSecondaryButton("Tìm kiếm");
+        searchButton.addActionListener(e -> triggerLoadExams());
 
         refreshButton = UITheme.createSecondaryButton("Làm mới");
-        refreshButton.addActionListener(e -> loadExams());
-
-        serverControls.add(statusFilterCombo);
-        serverControls.add(searchField);
-        serverControls.add(searchBtn);
-        serverControls.add(refreshButton);
+        refreshButton.addActionListener(e -> triggerLoadExams());
 
         toolBar.add(filterLabel);
         toolBar.add(statusFilterCombo);
         toolBar.add(searchLabel);
         toolBar.add(searchField);
-        toolBar.add(searchBtn);
+        toolBar.add(searchButton);
         toolBar.add(refreshButton);
 
         contentCard.add(toolBar, BorderLayout.NORTH);
@@ -147,13 +128,16 @@ public class StudentMainFrame extends JFrame {
         examsTable.setFont(UITheme.FONT_BODY);
         examsTable.setRowHeight(32);
         examsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        examsTable.getSelectionModel().addListSelectionListener(e -> updateButtonState());
+        examsTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                viewModel.selectExamRow(examsTable.getSelectedRow());
+            }
+        });
 
-        // Center align table columns
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(JLabel.CENTER);
         for (int i = 0; i < examsTable.getColumnCount(); i++) {
-            if (i != 1 && i != 2) { // Tên ca thi và Môn thi căn trái
+            if (i != 1 && i != 2) {
                 examsTable.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
             }
         }
@@ -176,239 +160,165 @@ public class StudentMainFrame extends JFrame {
         JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         bottomBar.setBackground(Color.WHITE);
 
-        startExamButton = UITheme.createPrimaryButton("VÀO THI NGAY");
+        startExamButton = UITheme.createPrimaryButton(viewModel.getStartButtonText());
         startExamButton.setPreferredSize(new Dimension(170, 38));
-        startExamButton.setEnabled(false);
-        startExamButton.addActionListener(e -> onStartExamClicked());
+        startExamButton.setEnabled(viewModel.isStartButtonEnabled());
+        startExamButton.addActionListener(e -> viewModel.requestStartExam());
 
-        requestRetakeButton = UITheme.createSecondaryButton("XIN THI LẠI");
+        requestRetakeButton = UITheme.createSecondaryButton(viewModel.getRetakeButtonText());
         requestRetakeButton.setPreferredSize(new Dimension(140, 38));
-        requestRetakeButton.setEnabled(false);
-        requestRetakeButton.addActionListener(e -> onRequestRetakeClicked());
+        requestRetakeButton.setEnabled(viewModel.isRetakeButtonEnabled());
+        requestRetakeButton.addActionListener(e -> viewModel.requestRetakeDialog());
 
         bottomBar.add(requestRetakeButton);
         bottomBar.add(startExamButton);
         contentCard.add(bottomBar, BorderLayout.SOUTH);
 
         mainPanel.add(contentCard, BorderLayout.CENTER);
-
         setContentPane(mainPanel);
+
+        applyConnectedControls(viewModel.isConnected());
+        refreshButton.setEnabled(viewModel.isRefreshEnabled());
+    }
+
+    private void bindViewModel() {
+        viewModel.addPropertyChangeListener(evt -> SwingUtilities.invokeLater(() -> onViewModelChanged(evt)));
+    }
+
+    private void triggerLoadExams() {
+        StudentMainViewModel.StatusFilter filter =
+                (StudentMainViewModel.StatusFilter) statusFilterCombo.getSelectedItem();
+        viewModel.loadExams(filter, searchField.getText());
     }
 
     public void loadExams() {
-        if (!client.isConnected()) {
-            return;
-        }
-        int selectedIndex = statusFilterCombo.getSelectedIndex();
-        String filter = "ALL";
-        switch (selectedIndex) {
-            case 1: filter = "OPEN"; break;
-            case 2: filter = "IN_PROGRESS"; break;
-            case 3: filter = "NOT_OPEN"; break;
-            case 4: filter = "SUBMITTED"; break;
-            case 5: filter = "CLOSED"; break;
-            default: filter = "ALL"; break;
-        }
-
-        String kw = searchField.getText().trim();
-
-        refreshButton.setEnabled(false);
-
-        client.listExams(kw.isEmpty() ? null : kw, filter, 1, 50, true)
-                .thenAccept(response -> {
-                    SwingUtilities.invokeLater(() -> {
-                        refreshButton.setEnabled(client.isConnected());
-                        populateTable(response);
-                    });
-                })
-                .exceptionally(ex -> {
-                    SwingUtilities.invokeLater(() -> {
-                        refreshButton.setEnabled(client.isConnected());
-                        String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                        JOptionPane.showMessageDialog(this, "Lỗi tải danh sách ca thi: " + errMsg,
-                                "Thông báo lỗi", JOptionPane.ERROR_MESSAGE);
-                    });
-                    return null;
-                });
+        triggerLoadExams();
     }
 
-    private void populateTable(ExamListResponse resp) {
-        tableModel.setRowCount(0);
-        currentExams = resp.getExams() != null ? resp.getExams() : new ArrayList<>();
-
-        for (ExamItemDto item : currentExams) {
-            String openStr = item.getStartTime() > 0 ? DATE_FORMAT.format(new Date(item.getStartTime())) : "-";
-            String closeStr = item.getEndTime() > 0 ? DATE_FORMAT.format(new Date(item.getEndTime())) : "-";
-            String scoreStr = item.getScore() != null ? String.format("%.2f", item.getScore()) : "-";
-
-            String rawStatus = item.getStatus();
-            String retakeSt = item.getRetakeStatus();
-            String statusLabel = "Chưa mở";
-
-            if ("PENDING".equalsIgnoreCase(retakeSt)) {
-                statusLabel = "Chờ duyệt thi lại";
-            } else if ("REJECTED".equalsIgnoreCase(retakeSt)) {
-                statusLabel = "Từ chối thi lại";
-            } else if ("OPEN".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Đang diễn ra";
-            } else if ("IN_PROGRESS".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Đang làm dở";
-            } else if ("SUBMITTED".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Đã nộp bài";
-            } else if ("NOT_OPEN".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Chưa mở";
-            } else if ("CLOSED".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Đã kết thúc";
-            } else if ("FINALIZED".equalsIgnoreCase(rawStatus)) {
-                statusLabel = "Đã tổng kết";
+    private void onViewModelChanged(PropertyChangeEvent evt) {
+        switch (evt.getPropertyName()) {
+            case StudentMainViewModel.PROP_WINDOW_TITLE ->
+                    setTitle(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case StudentMainViewModel.PROP_CONNECTED ->
+                    applyConnectedControls(Boolean.TRUE.equals(evt.getNewValue()));
+            case StudentMainViewModel.PROP_REFRESH_ENABLED ->
+                    refreshButton.setEnabled(Boolean.TRUE.equals(evt.getNewValue()));
+            case StudentMainViewModel.PROP_EXAMS -> {
+                @SuppressWarnings("unchecked")
+                List<StudentMainViewModel.ExamRow> rows = (List<StudentMainViewModel.ExamRow>) evt.getNewValue();
+                populateTable(rows);
             }
+            case StudentMainViewModel.PROP_START_BUTTON_ENABLED ->
+                    startExamButton.setEnabled(Boolean.TRUE.equals(evt.getNewValue()));
+            case StudentMainViewModel.PROP_START_BUTTON_TEXT ->
+                    startExamButton.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case StudentMainViewModel.PROP_RETAKE_BUTTON_ENABLED ->
+                    requestRetakeButton.setEnabled(Boolean.TRUE.equals(evt.getNewValue()));
+            case StudentMainViewModel.PROP_RETAKE_BUTTON_TEXT ->
+                    requestRetakeButton.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case StudentMainViewModel.PROP_INFO_MESSAGE -> {
+                if (evt.getNewValue() instanceof StudentMainViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+            case StudentMainViewModel.PROP_WARNING_MESSAGE -> {
+                if (evt.getNewValue() instanceof StudentMainViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.WARNING_MESSAGE);
+                }
+            }
+            case StudentMainViewModel.PROP_ERROR_MESSAGE -> {
+                if (evt.getNewValue() instanceof StudentMainViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+            case StudentMainViewModel.PROP_START_EXAM_CONFIRM -> {
+                if (evt.getNewValue() instanceof StudentMainViewModel.StartExamConfirmation confirm) {
+                    showStartExamConfirmation(confirm);
+                }
+            }
+            case StudentMainViewModel.PROP_EXAM_STARTED -> {
+                if (evt.getNewValue() instanceof StartExamResponse startResp && onOpenExam != null) {
+                    onOpenExam.accept(startResp);
+                }
+            }
+            case StudentMainViewModel.PROP_RETAKE_PROMPT -> {
+                if (evt.getNewValue() instanceof StudentMainViewModel.RetakePrompt prompt) {
+                    showRetakeDialog(prompt);
+                }
+            }
+            case StudentMainViewModel.PROP_LOGGED_OUT -> {
+                if (Boolean.TRUE.equals(evt.getNewValue())) {
+                    dispose();
+                    if (onLoggedOut != null) {
+                        onLoggedOut.run();
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+    }
 
+    private void applyConnectedControls(boolean connected) {
+        statusFilterCombo.setEnabled(connected);
+        searchField.setEnabled(connected);
+        searchButton.setEnabled(connected);
+    }
+
+    private void populateTable(List<StudentMainViewModel.ExamRow> rows) {
+        tableModel.setRowCount(0);
+        if (rows == null) {
+            return;
+        }
+        for (StudentMainViewModel.ExamRow row : rows) {
             tableModel.addRow(new Object[]{
-                    item.getId(),
-                    item.getTitle(),
-                    item.getSubject(),
-                    item.getDurationMinutes() + " phút",
-                    openStr,
-                    closeStr,
-                    item.getTotalQuestions(),
-                    statusLabel,
-                    scoreStr
+                    row.id(),
+                    row.title(),
+                    row.subject(),
+                    row.durationText(),
+                    row.openTimeText(),
+                    row.closeTimeText(),
+                    row.totalQuestions(),
+                    row.statusText(),
+                    row.scoreText()
             });
         }
-        updateButtonState();
     }
 
-    private void updateButtonState() {
-        int row = examsTable.getSelectedRow();
-        if (!client.isConnected() || row < 0 || row >= currentExams.size()) {
-            startExamButton.setEnabled(false);
-            requestRetakeButton.setEnabled(false);
-            return;
-        }
+    private void showStartExamConfirmation(StudentMainViewModel.StartExamConfirmation confirm) {
+        int choice = JOptionPane.showConfirmDialog(this,
+                String.format("Bạn có chắc chắn muốn bắt đầu làm bài thi:\n'%s'\nMôn thi: %s\nThời lượng: %d phút\n\nThời gian sẽ bắt đầu tính ngay sau khi bấm Có!",
+                        confirm.title(), confirm.subject(), confirm.durationMinutes()),
+                "Xác nhận vào thi", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
 
-        ExamItemDto selected = currentExams.get(row);
-        String st = selected.getStatus();
-        boolean canStart = "OPEN".equalsIgnoreCase(st) || "IN_PROGRESS".equalsIgnoreCase(st);
-
-        startExamButton.setEnabled(canStart);
-        if ("IN_PROGRESS".equalsIgnoreCase(st)) {
-            startExamButton.setText("TIẾP TỤC LÀM BÀI");
-        } else {
-            startExamButton.setText("VÀO THI NGAY");
-        }
-
-        boolean canRequestRetake = "SUBMITTED".equalsIgnoreCase(st) || "CLOSED".equalsIgnoreCase(st);
-        if ("PENDING".equalsIgnoreCase(selected.getRetakeStatus())) {
-            requestRetakeButton.setEnabled(false);
-            requestRetakeButton.setText("CHỜ DUYỆT");
-        } else if (canRequestRetake) {
-            requestRetakeButton.setEnabled(true);
-            requestRetakeButton.setText("XIN THI LẠI");
-        } else {
-            requestRetakeButton.setEnabled(false);
-            requestRetakeButton.setText("XIN THI LẠI");
+        if (choice == JOptionPane.YES_OPTION) {
+            viewModel.confirmStartExam();
         }
     }
 
-    private void onRequestRetakeClicked() {
-        if (!client.isConnected()) return;
-        int row = examsTable.getSelectedRow();
-        if (row < 0 || row >= currentExams.size()) return;
-
-        ExamItemDto selected = currentExams.get(row);
-
+    private void showRetakeDialog(StudentMainViewModel.RetakePrompt prompt) {
         JTextArea reasonArea = new JTextArea(4, 25);
         reasonArea.setLineWrap(true);
         reasonArea.setWrapStyleWord(true);
         reasonArea.setFont(UITheme.FONT_BODY);
-        reasonArea.setText("Em gặp sự cố thiết bị hoặc mất kết nối trong quá trình thi, kính mong Thầy/Cô cho phép em được thi lại.");
+        reasonArea.setText(prompt.defaultReason());
 
-        JPanel p = new JPanel(new BorderLayout(5, 8));
-        p.add(new JLabel("<html><b>Ca thi:</b> " + selected.getTitle() + "<br><b>Môn thi:</b> " + selected.getSubject() + "<br><br>Nhập lý do xin thi lại:</html>"), BorderLayout.NORTH);
-        p.add(new JScrollPane(reasonArea), BorderLayout.CENTER);
+        JPanel panel = new JPanel(new BorderLayout(5, 8));
+        panel.add(new JLabel("<html><b>Ca thi:</b> " + prompt.examTitle()
+                + "<br><b>Môn thi:</b> " + prompt.subject()
+                + "<br><br>Nhập lý do xin thi lại:</html>"), BorderLayout.NORTH);
+        panel.add(new JScrollPane(reasonArea), BorderLayout.CENTER);
 
-        int opt = JOptionPane.showConfirmDialog(this, p, "Gửi Yêu Cầu Xin Thi Lại", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (opt != JOptionPane.OK_OPTION) return;
-
-        String reason = reasonArea.getText().trim();
-        if (reason.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Vui lòng nhập lý do xin thi lại!", "Thông báo", JOptionPane.WARNING_MESSAGE);
-            return;
+        int opt = JOptionPane.showConfirmDialog(this, panel, "Gửi Yêu Cầu Xin Thi Lại",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (opt == JOptionPane.OK_OPTION) {
+            viewModel.submitRetakeRequest(reasonArea.getText());
         }
-
-        requestRetakeButton.setEnabled(false);
-        requestRetakeButton.setText("Đang gửi...");
-
-        client.requestRetake(selected.getId(), reason)
-                .thenAccept(dto -> SwingUtilities.invokeLater(() -> {
-                    JOptionPane.showMessageDialog(this,
-                            "Đã gửi yêu cầu xin thi lại thành công!\nVui lòng chờ Giảng viên phê duyệt để bắt đầu làm bài lại.",
-                            "Gửi yêu cầu thành công", JOptionPane.INFORMATION_MESSAGE);
-                    loadExams();
-                }))
-                .exceptionally(ex -> {
-                    SwingUtilities.invokeLater(() -> {
-                        updateButtonState();
-                        String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                        JOptionPane.showMessageDialog(this, "Lỗi gửi yêu cầu xin thi lại: " + errMsg,
-                                "Lỗi gửi yêu cầu", JOptionPane.ERROR_MESSAGE);
-                    });
-                    return null;
-                });
     }
 
-    private void onStartExamClicked() {
-        if (!client.isConnected()) return;
-        int row = examsTable.getSelectedRow();
-        if (row < 0 || row >= currentExams.size()) return;
-
-        ExamItemDto selected = currentExams.get(row);
-
-        int confirm = JOptionPane.showConfirmDialog(this,
-                String.format("Bạn có chắc chắn muốn bắt đầu làm bài thi:\n'%s'\nMôn thi: %s\nThời lượng: %d phút\n\nThời gian sẽ bắt đầu tính ngay sau khi bấm Có!",
-                        selected.getTitle(), selected.getSubject(), selected.getDurationMinutes()),
-                "Xác nhận vào thi", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-
-        if (confirm != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        startExamButton.setEnabled(false);
-        startExamButton.setText("Đang khởi tạo...");
-
-        client.startExam(selected.getId())
-                .thenAccept(startResp -> {
-                    SwingUtilities.invokeLater(() -> {
-                        startExamButton.setEnabled(true);
-                        updateButtonState();
-                        openExamTakingWindow(startResp);
-                    });
-                })
-                .exceptionally(ex -> {
-                    SwingUtilities.invokeLater(() -> {
-                        startExamButton.setEnabled(true);
-                        updateButtonState();
-                        String errMsg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                        JOptionPane.showMessageDialog(this,
-                                "Không thể vào thi: " + errMsg,
-                                "Lỗi vào thi", JOptionPane.ERROR_MESSAGE);
-                    });
-                    return null;
-                });
-    }
-
-    private void openExamTakingWindow(StartExamResponse startResp) {
-        ExamTakingFrame takingFrame = new ExamTakingFrame(client, startResp, this);
-        takingFrame.setVisible(true);
-        this.setVisible(false);
-    }
-
-    private void logout() {
-        if (connectionGuard != null) {
-            connectionGuard.detach();
-        }
-        client.disconnect();
-        this.dispose();
-        loginFrame.setVisible(true);
+    @Override
+    public void dispose() {
+        viewModel.dispose();
+        super.dispose();
     }
 }

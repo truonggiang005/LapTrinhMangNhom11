@@ -2,9 +2,9 @@ package vn.edu.hau.exam.ui;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.hau.exam.client.ExamClient;
-import vn.edu.hau.exam.ui.util.UITheme;
-import vn.edu.hau.exam.ui.view.LoginFrame;
+import vn.edu.hau.exam.client.service.ExamClient;
+import vn.edu.hau.exam.ui.common.AppNavigator;
+import vn.edu.hau.exam.ui.common.UITheme;
 
 import javax.swing.*;
 
@@ -26,8 +26,8 @@ public class AppMain {
         SwingUtilities.invokeLater(() -> {
             try {
                 ExamClient client = new ExamClient();
-                LoginFrame loginFrame = new LoginFrame(client);
-                loginFrame.setVisible(true);
+                AppNavigator navigator = new AppNavigator(client);
+                navigator.createAndShowLogin();
                 log.info("LoginFrame opened successfully.");
             } catch (Exception e) {
                 log.error("Fatal error starting client UI: {}", e.getMessage(), e);

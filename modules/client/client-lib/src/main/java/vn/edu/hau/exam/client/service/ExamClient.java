@@ -1,12 +1,10 @@
-package vn.edu.hau.exam.client;
+package vn.edu.hau.exam.client.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import vn.edu.hau.exam.client.cache.ExamsPageCache;
-import vn.edu.hau.exam.client.event.ExamClientListener;
-import vn.edu.hau.exam.client.net.SocketConnection;
+import vn.edu.hau.exam.client.network.SocketConnection;
 import vn.edu.hau.exam.common.dto.AnswerItemDto;
 import vn.edu.hau.exam.common.dto.AuthToken;
 import vn.edu.hau.exam.common.dto.BatchUserResultDto;
@@ -59,10 +57,10 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 /**
- * Core asynchronous ExamClient library.
- * Pure Java implementation: no JavaFX, non-blocking asynchronous APIs returning CompletableFuture.
+ * Core asynchronous ExamClient library implementing {@link ExamService}.
+ * Pure Java implementation: non-blocking asynchronous APIs returning CompletableFuture.
  */
-public class ExamClient {
+public class ExamClient implements ExamService {
 
     private static final Logger log = LoggerFactory.getLogger(ExamClient.class);
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");

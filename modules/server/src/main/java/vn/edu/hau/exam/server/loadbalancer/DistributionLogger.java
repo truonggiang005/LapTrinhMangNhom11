@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.server.lb;
+package vn.edu.hau.exam.server.loadbalancer;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 

@@ -11,8 +11,8 @@ services:
     ports:
       - "33061:3306"
     volumes:
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./db/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
+      - ./database/mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/mysql/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
       - mysql1_data:/var/lib/mysql
 
   mysql_server2:
@@ -25,8 +25,8 @@ services:
     ports:
       - "33062:3306"
     volumes:
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./db/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
+      - ./database/mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/mysql/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
       - mysql2_data:/var/lib/mysql
 
   mysql_server3:
@@ -39,8 +39,8 @@ services:
     ports:
       - "33063:3306"
     volumes:
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./db/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
+      - ./database/mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/mysql/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
       - mysql3_data:/var/lib/mysql
 
   mysql_server4:
@@ -53,8 +53,8 @@ services:
     ports:
       - "33064:3306"
     volumes:
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./db/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
+      - ./database/mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/mysql/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
       - mysql4_data:/var/lib/mysql
 
 volumes:

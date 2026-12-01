@@ -1,15 +1,14 @@
-package vn.edu.hau.exam.server.net;
+package vn.edu.hau.exam.server.network;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.config.Config;
 import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.model.Attempt;
-import vn.edu.hau.exam.server.dao.*;
-import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.persistence.*;
+import vn.edu.hau.exam.server.persistence.DatabaseManager;
 import vn.edu.hau.exam.server.handler.*;
-import vn.edu.hau.exam.server.lb.LoadBalancer;
-import vn.edu.hau.exam.server.router.MessageRouter;
+import vn.edu.hau.exam.server.loadbalancer.LoadBalancer;
 
 import java.io.IOException;
 import java.net.ServerSocket;

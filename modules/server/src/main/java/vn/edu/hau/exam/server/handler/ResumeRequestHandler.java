@@ -11,9 +11,9 @@ import vn.edu.hau.exam.common.model.Attempt;
 import vn.edu.hau.exam.common.model.Question;
 import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.dao.AttemptDao;
-import vn.edu.hau.exam.server.dao.QuestionDao;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.persistence.AttemptDao;
+import vn.edu.hau.exam.server.persistence.QuestionDao;
+import vn.edu.hau.exam.server.network.SocketContext;
 import vn.edu.hau.exam.server.sync.SyncManager;
 
 import java.sql.Timestamp;

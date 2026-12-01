@@ -1,48 +1,29 @@
-package vn.edu.hau.exam.ui.view.student;
+package vn.edu.hau.exam.ui.view;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import vn.edu.hau.exam.client.ExamClient;
-import vn.edu.hau.exam.client.event.ExamClientAdapter;
-import vn.edu.hau.exam.common.dto.AnswerItemDto;
-import vn.edu.hau.exam.common.dto.OptionDto;
-import vn.edu.hau.exam.common.dto.QuestionDto;
-import vn.edu.hau.exam.common.dto.StartExamResponse;
-import vn.edu.hau.exam.common.dto.SubmitResultDto;
-import vn.edu.hau.exam.ui.util.UITheme;
+import vn.edu.hau.exam.ui.common.UITheme;
+import vn.edu.hau.exam.ui.viewmodel.ExamTakingViewModel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.text.SimpleDateFormat;
-import java.util.*;
+import java.beans.PropertyChangeEvent;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Modern Swing in-exam interface for Students.
- * Features:
- * - Dynamic countdown timer synced with server clock
- * - Save status indicator (synced via TCP)
- * - Non-blocking offline reconnect banner
- * - Interactive Question Palette (1..N) with status colors
- * - Radio options selection with immediate dirty tracking
- * - Pre-submit validation and deterministic score result dialog
+ * Giao diện làm bài thi trực tuyến dành cho Thí sinh (View thuần túy theo mẫu MVVM).
+ * Chỉ dựng UI Swing, lắng nghe thay đổi trạng thái từ {@link ExamTakingViewModel}
+ * và chuyển các tương tác làm bài sang ViewModel.
  */
 public class ExamTakingFrame extends JFrame {
 
-    private static final Logger log = LoggerFactory.getLogger(ExamTakingFrame.class);
-    private static final SimpleDateFormat TIME_FORMAT = new SimpleDateFormat("HH:mm:ss");
+    private final ExamTakingViewModel viewModel;
+    private final Runnable onExamFinished;
 
-    private final ExamClient client;
-    private final StartExamResponse startExamData;
-    private final StudentMainFrame studentMainFrame;
-    private final List<QuestionDto> questions;
-    private final Map<String, JButton> paletteButtons = new HashMap<>();
-
-    private int currentIndex = 0;
-    private ExamClientAdapter clientListener;
+    private final List<JButton> paletteButtons = new ArrayList<>();
 
     // UI Components
     private JLabel timerLabel;
@@ -57,26 +38,22 @@ public class ExamTakingFrame extends JFrame {
     private JCheckBox markCheckBox;
     private JPanel optionsPanel;
     private ButtonGroup optionsGroup;
-    private final List<JRadioButton> optionRadioButtons = new ArrayList<>();
-    private final List<OptionDto> currentOptions = new ArrayList<>();
 
     private JButton prevButton;
     private JButton nextButton;
 
-    public ExamTakingFrame(ExamClient client, StartExamResponse startExamData, StudentMainFrame studentMainFrame) {
-        this.client = client;
-        this.startExamData = startExamData;
-        this.studentMainFrame = studentMainFrame;
-        this.questions = startExamData.getQuestions() != null ? startExamData.getQuestions() : Collections.emptyList();
+    public ExamTakingFrame(ExamTakingViewModel viewModel, Runnable onExamFinished) {
+        this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
+        this.onExamFinished = onExamFinished;
 
         initUI();
-        setupClientListener();
-        displayQuestion(0);
+        bindViewModel();
+        renderQuestion(viewModel.getCurrentQuestionState());
+        renderPalette(viewModel.getPaletteItems());
     }
 
     private void initUI() {
-        setTitle(String.format("Bài thi: %s - %s | Thí sinh: %s",
-                startExamData.getExamTitle(), startExamData.getSubject(), client.getCurrentFullName()));
+        setTitle(viewModel.getWindowTitle());
         setSize(1150, 720);
         setMinimumSize(new Dimension(950, 600));
         setLocationRelativeTo(null);
@@ -84,7 +61,7 @@ public class ExamTakingFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                confirmExitExam();
+                viewModel.requestExit();
             }
         });
 
@@ -104,12 +81,11 @@ public class ExamTakingFrame extends JFrame {
         // Top Left: Exam Info
         JPanel examInfoPanel = new JPanel(new GridLayout(2, 1, 0, 2));
         examInfoPanel.setBackground(Color.WHITE);
-        JLabel titleLabel = new JLabel(startExamData.getExamTitle());
+        JLabel titleLabel = new JLabel(viewModel.getExamTitle());
         titleLabel.setFont(UITheme.FONT_TITLE);
         titleLabel.setForeground(UITheme.TEXT_PRIMARY);
 
-        JLabel subLabel = new JLabel(String.format("Môn: %s | Tổng số câu: %d | Thời gian: %d phút",
-                startExamData.getSubject(), questions.size(), startExamData.getDurationMinutes()));
+        JLabel subLabel = new JLabel(viewModel.getExamSubtitle());
         subLabel.setFont(UITheme.FONT_BODY);
         subLabel.setForeground(UITheme.TEXT_SECONDARY);
         examInfoPanel.add(titleLabel);
@@ -123,15 +99,16 @@ public class ExamTakingFrame extends JFrame {
         timerBox.setBackground(Color.WHITE);
         JLabel timerIcon = new JLabel("⏱");
         timerIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
-        timerLabel = new JLabel(formatTime(startExamData.getRemainingSeconds()));
+        timerLabel = new JLabel(viewModel.getTimerText());
         timerLabel.setFont(UITheme.FONT_TIMER);
         timerLabel.setForeground(UITheme.DANGER_COLOR);
         timerBox.add(timerIcon);
         timerBox.add(timerLabel);
 
-        saveStatusLabel = new JLabel("Đã lưu");
+        ExamTakingViewModel.SaveStatusState initialSave = viewModel.getSaveStatus();
+        saveStatusLabel = new JLabel(initialSave.text());
         saveStatusLabel.setFont(UITheme.FONT_SMALL);
-        saveStatusLabel.setForeground(UITheme.SUCCESS_COLOR);
+        saveStatusLabel.setForeground(initialSave.error() ? UITheme.DANGER_COLOR : UITheme.SUCCESS_COLOR);
 
         centerHeaderPanel.add(timerBox);
         centerHeaderPanel.add(saveStatusLabel);
@@ -139,9 +116,10 @@ public class ExamTakingFrame extends JFrame {
         // Top Right: Submit Button
         JPanel actionHeaderPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         actionHeaderPanel.setBackground(Color.WHITE);
-        submitButton = UITheme.createSuccessButton("NỘP BÀI THI");
+        submitButton = UITheme.createSuccessButton(viewModel.getSubmitButtonText());
         submitButton.setPreferredSize(new Dimension(140, 38));
-        submitButton.addActionListener(e -> confirmAndSubmitExam(false));
+        submitButton.setEnabled(viewModel.isSubmitButtonEnabled());
+        submitButton.addActionListener(e -> viewModel.requestSubmit());
         actionHeaderPanel.add(submitButton);
 
         headerBar.add(examInfoPanel, BorderLayout.WEST);
@@ -151,13 +129,13 @@ public class ExamTakingFrame extends JFrame {
 
         // Reconnecting offline banner (initially hidden)
         offlineBannerPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
-        offlineBannerPanel.setBackground(new Color(255, 251, 230)); // Soft amber
+        offlineBannerPanel.setBackground(new Color(255, 251, 230));
         offlineBannerPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UITheme.WARNING_COLOR));
         offlineBannerLabel = new JLabel("⚠️ Mất kết nối tới máy chủ! Hệ thống đang tự động kết nối lại... Bạn vẫn tiếp tục làm bài bình thường.");
         offlineBannerLabel.setFont(UITheme.FONT_BOLD);
         offlineBannerLabel.setForeground(new Color(212, 107, 8));
         offlineBannerPanel.add(offlineBannerLabel);
-        offlineBannerPanel.setVisible(false);
+        offlineBannerPanel.setVisible(viewModel.getOfflineBanner().visible());
         topContainer.add(offlineBannerPanel, BorderLayout.SOUTH);
 
         rootPanel.add(topContainer, BorderLayout.NORTH);
@@ -174,7 +152,7 @@ public class ExamTakingFrame extends JFrame {
         // Question header: Title & Flag Checkbox
         JPanel qHeader = new JPanel(new BorderLayout());
         qHeader.setBackground(Color.WHITE);
-        questionTitleLabel = new JLabel("Câu hỏi 1 / " + questions.size());
+        questionTitleLabel = new JLabel("Câu hỏi 1 / " + viewModel.getTotalQuestions());
         questionTitleLabel.setFont(UITheme.FONT_HEADER);
         questionTitleLabel.setForeground(UITheme.PRIMARY_COLOR);
 
@@ -183,7 +161,7 @@ public class ExamTakingFrame extends JFrame {
         markCheckBox.setBackground(Color.WHITE);
         markCheckBox.setForeground(new Color(212, 107, 8));
         markCheckBox.setFocusPainted(false);
-        markCheckBox.addActionListener(e -> onMarkChanged());
+        markCheckBox.addActionListener(e -> viewModel.setCurrentQuestionMarked(markCheckBox.isSelected()));
 
         qHeader.add(questionTitleLabel, BorderLayout.WEST);
         qHeader.add(markCheckBox, BorderLayout.EAST);
@@ -220,11 +198,11 @@ public class ExamTakingFrame extends JFrame {
 
         prevButton = UITheme.createSecondaryButton("← Câu trước");
         prevButton.setPreferredSize(new Dimension(120, 36));
-        prevButton.addActionListener(e -> navigateQuestion(currentIndex - 1));
+        prevButton.addActionListener(e -> viewModel.previousQuestion());
 
         nextButton = UITheme.createPrimaryButton("Câu tiếp theo →");
         nextButton.setPreferredSize(new Dimension(140, 36));
-        nextButton.addActionListener(e -> navigateQuestion(currentIndex + 1));
+        nextButton.addActionListener(e -> viewModel.nextQuestion());
 
         qFooter.add(prevButton, BorderLayout.WEST);
         qFooter.add(nextButton, BorderLayout.EAST);
@@ -246,9 +224,8 @@ public class ExamTakingFrame extends JFrame {
         JPanel buttonsGrid = new JPanel(new GridLayout(0, 5, 8, 8));
         buttonsGrid.setBackground(Color.WHITE);
 
-        for (int i = 0; i < questions.size(); i++) {
+        for (int i = 0; i < viewModel.getTotalQuestions(); i++) {
             final int idx = i;
-            QuestionDto q = questions.get(i);
             JButton qBtn = new JButton(String.valueOf(i + 1));
             qBtn.setFont(UITheme.FONT_BOLD);
             qBtn.setFocusPainted(false);
@@ -256,8 +233,8 @@ public class ExamTakingFrame extends JFrame {
             qBtn.setBackground(Color.WHITE);
             qBtn.setForeground(UITheme.TEXT_PRIMARY);
             qBtn.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_COLOR, 1, true));
-            qBtn.addActionListener(e -> navigateQuestion(idx));
-            paletteButtons.put(q.getId(), qBtn);
+            qBtn.addActionListener(e -> viewModel.goToQuestion(idx));
+            paletteButtons.add(qBtn);
             buttonsGrid.add(qBtn);
         }
 
@@ -297,122 +274,104 @@ public class ExamTakingFrame extends JFrame {
         return item;
     }
 
-    private void setupClientListener() {
-        clientListener = new ExamClientAdapter() {
-            @Override
-            public void onClockTick(long remainingSeconds) {
-                SwingUtilities.invokeLater(() -> {
-                    timerLabel.setText(formatTime(remainingSeconds));
-                    if (remainingSeconds <= 300) {
-                        timerLabel.setForeground(UITheme.DANGER_COLOR);
-                    }
-                });
-            }
-
-            @Override
-            public void onTimeWarning(String message, long remainingSeconds) {
-                SwingUtilities.invokeLater(() -> {
-                    JOptionPane.showMessageDialog(ExamTakingFrame.this,
-                            message, "Cảnh báo thời gian", JOptionPane.WARNING_MESSAGE);
-                });
-            }
-
-            @Override
-            public void onTimeUp() {
-                SwingUtilities.invokeLater(() -> {
-                    JOptionPane.showMessageDialog(ExamTakingFrame.this,
-                            "Đã hết thời gian làm bài!\nHệ thống đang tự động nộp bài thi của bạn...",
-                            "Hết giờ làm bài", JOptionPane.INFORMATION_MESSAGE);
-                    confirmAndSubmitExam(true);
-                });
-            }
-
-            @Override
-            public void onSaveStatusChanged(String statusText, boolean isError) {
-                SwingUtilities.invokeLater(() -> {
-                    saveStatusLabel.setText(statusText);
-                    saveStatusLabel.setForeground(isError ? UITheme.DANGER_COLOR : UITheme.SUCCESS_COLOR);
-                });
-            }
-
-            @Override
-            public void onReconnecting(int attemptCount, int delaySeconds) {
-                SwingUtilities.invokeLater(() -> {
-                    offlineBannerPanel.setVisible(true);
-                    offlineBannerLabel.setText(String.format(
-                            "⚠️ Mất kết nối tới máy chủ! Đang tự động kết nối lại (lần %d, sau %ds)... Bạn vẫn tiếp tục làm bài bình thường.",
-                            attemptCount, delaySeconds));
-                });
-            }
-
-            @Override
-            public void onConnected(String host, int port) {
-                SwingUtilities.invokeLater(() -> {
-                    offlineBannerPanel.setVisible(false);
-                });
-            }
-
-            @Override
-            public void onDisconnected(String reason) {
-                SwingUtilities.invokeLater(() -> {
-                    offlineBannerPanel.setVisible(true);
-                    offlineBannerLabel.setText("⚠️ Mất kết nối mạng! Đang tự động kết nối lại tới máy chủ...");
-                });
-            }
-        };
-
-        client.addListener(clientListener);
+    private void bindViewModel() {
+        viewModel.addPropertyChangeListener(evt -> SwingUtilities.invokeLater(() -> onViewModelChanged(evt)));
     }
 
-    private void displayQuestion(int index) {
-        if (index < 0 || index >= questions.size()) {
+    private void onViewModelChanged(PropertyChangeEvent evt) {
+        switch (evt.getPropertyName()) {
+            case ExamTakingViewModel.PROP_TIMER_TEXT ->
+                    timerLabel.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "00:00");
+            case ExamTakingViewModel.PROP_TIMER_URGENT -> {
+                if (Boolean.TRUE.equals(evt.getNewValue())) {
+                    timerLabel.setForeground(UITheme.DANGER_COLOR);
+                }
+            }
+            case ExamTakingViewModel.PROP_SAVE_STATUS -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.SaveStatusState status) {
+                    saveStatusLabel.setText(status.text());
+                    saveStatusLabel.setForeground(status.error() ? UITheme.DANGER_COLOR : UITheme.SUCCESS_COLOR);
+                }
+            }
+            case ExamTakingViewModel.PROP_OFFLINE_BANNER -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.OfflineBannerState banner) {
+                    offlineBannerPanel.setVisible(banner.visible());
+                    if (banner.visible()) {
+                        offlineBannerLabel.setText(banner.message());
+                    }
+                }
+            }
+            case ExamTakingViewModel.PROP_CURRENT_QUESTION -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.QuestionViewState questionState) {
+                    renderQuestion(questionState);
+                }
+            }
+            case ExamTakingViewModel.PROP_PALETTE_ITEMS -> {
+                @SuppressWarnings("unchecked")
+                List<ExamTakingViewModel.PaletteItemState> items =
+                        (List<ExamTakingViewModel.PaletteItemState>) evt.getNewValue();
+                renderPalette(items);
+            }
+            case ExamTakingViewModel.PROP_SUBMIT_BUTTON_ENABLED ->
+                    submitButton.setEnabled(Boolean.TRUE.equals(evt.getNewValue()));
+            case ExamTakingViewModel.PROP_SUBMIT_BUTTON_TEXT ->
+                    submitButton.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case ExamTakingViewModel.PROP_TIME_WARNING -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.WARNING_MESSAGE);
+                }
+            }
+            case ExamTakingViewModel.PROP_TIME_UP -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+            case ExamTakingViewModel.PROP_SUBMIT_CONFIRM -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.SubmitConfirmation confirm) {
+                    showSubmitConfirmation(confirm);
+                }
+            }
+            case ExamTakingViewModel.PROP_SUBMIT_RESULT -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.SubmitResultSummary summary) {
+                    showResultDialog(summary);
+                }
+            }
+            case ExamTakingViewModel.PROP_EXIT_CONFIRM -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.DialogMessage msg) {
+                    showExitConfirmation(msg);
+                }
+            }
+            case ExamTakingViewModel.PROP_ERROR_MESSAGE -> {
+                if (evt.getNewValue() instanceof ExamTakingViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void renderQuestion(ExamTakingViewModel.QuestionViewState state) {
+        if (state == null) {
             return;
         }
+        questionTitleLabel.setText(state.titleText());
+        questionContentArea.setText(state.content());
+        markCheckBox.setSelected(state.marked());
 
-        String prevQuestionId = questions.get(currentIndex).getId();
-        this.currentIndex = index;
-        QuestionDto currentQ = questions.get(currentIndex);
-
-        // Notify client about question navigation to trigger auto-save if dirty
-        client.onQuestionChanged(prevQuestionId, currentQ.getId());
-
-        questionTitleLabel.setText(String.format("Câu hỏi %d / %d", currentIndex + 1, questions.size()));
-        questionContentArea.setText(currentQ.getContent());
-
-        // Check if previously marked or saved in client memory
-        Map<String, AnswerItemDto> answers = client.getAnswersMap();
-        AnswerItemDto existingAnswer = answers.get(currentQ.getId());
-
-        boolean isMarked = existingAnswer != null ? existingAnswer.isMarked() : currentQ.isMarked();
-        markCheckBox.setSelected(isMarked);
-
-        String selectedOptionId = existingAnswer != null ? existingAnswer.getSelectedOptionId() : currentQ.getSelectedOptionId();
-
-        // Render options
         optionsPanel.removeAll();
         optionsGroup.clearSelection();
-        optionRadioButtons.clear();
-        currentOptions.clear();
 
-        List<OptionDto> options = currentQ.getOptions() != null ? currentQ.getOptions() : Collections.emptyList();
-        currentOptions.addAll(options);
-
-        for (OptionDto opt : options) {
-            String optText = String.format(" %s.  %s", opt.getOptionKey(), opt.getContent());
-            JRadioButton rb = new JRadioButton(optText);
+        for (ExamTakingViewModel.OptionView opt : state.options()) {
+            JRadioButton rb = new JRadioButton(opt.displayText());
             rb.setFont(UITheme.FONT_BODY);
             rb.setBackground(Color.WHITE);
             rb.setFocusPainted(false);
             rb.setBorder(new EmptyBorder(8, 8, 8, 8));
-
-            if (selectedOptionId != null && selectedOptionId.equals(opt.getId())) {
-                rb.setSelected(true);
-            }
-
-            rb.addActionListener(e -> onOptionSelected(opt.getId()));
+            rb.setSelected(opt.selected());
+            rb.addActionListener(e -> viewModel.selectOption(opt.id()));
 
             optionsGroup.add(rb);
-            optionRadioButtons.add(rb);
             optionsPanel.add(rb);
             optionsPanel.add(Box.createVerticalStrut(4));
         }
@@ -420,63 +379,36 @@ public class ExamTakingFrame extends JFrame {
         optionsPanel.revalidate();
         optionsPanel.repaint();
 
-        // Update Prev / Next buttons
-        prevButton.setEnabled(currentIndex > 0);
-        nextButton.setEnabled(currentIndex < questions.size() - 1);
-
-        updatePaletteStyles();
+        prevButton.setEnabled(state.canGoPrevious());
+        nextButton.setEnabled(state.canGoNext());
     }
 
-    private void onOptionSelected(String optionId) {
-        QuestionDto currentQ = questions.get(currentIndex);
-        boolean isMarked = markCheckBox.isSelected();
-        client.setAnswer(currentQ.getId(), optionId, isMarked);
-        updatePaletteStyles();
-    }
-
-    private void onMarkChanged() {
-        QuestionDto currentQ = questions.get(currentIndex);
-        boolean isMarked = markCheckBox.isSelected();
-        Map<String, AnswerItemDto> answers = client.getAnswersMap();
-        AnswerItemDto existing = answers.get(currentQ.getId());
-        String selectedOptId = existing != null ? existing.getSelectedOptionId() : null;
-
-        client.setAnswer(currentQ.getId(), selectedOptId, isMarked);
-        updatePaletteStyles();
-    }
-
-    private void navigateQuestion(int newIndex) {
-        if (newIndex >= 0 && newIndex < questions.size()) {
-            displayQuestion(newIndex);
+    private void renderPalette(List<ExamTakingViewModel.PaletteItemState> items) {
+        if (items == null) {
+            return;
         }
-    }
-
-    private void updatePaletteStyles() {
-        Map<String, AnswerItemDto> answers = client.getAnswersMap();
-
-        for (int i = 0; i < questions.size(); i++) {
-            QuestionDto q = questions.get(i);
-            JButton btn = paletteButtons.get(q.getId());
-            if (btn == null) continue;
-
-            AnswerItemDto ans = answers.get(q.getId());
-            boolean answered = ans != null && ans.getSelectedOptionId() != null && !ans.getSelectedOptionId().isBlank();
-            boolean marked = ans != null && ans.isMarked();
-
-            boolean isCurrent = (i == currentIndex);
-
-            if (marked) {
-                btn.setBackground(new Color(250, 173, 20)); // Amber
-                btn.setForeground(Color.WHITE);
-            } else if (answered) {
-                btn.setBackground(UITheme.PRIMARY_COLOR);
-                btn.setForeground(Color.WHITE);
-            } else {
-                btn.setBackground(Color.WHITE);
-                btn.setForeground(UITheme.TEXT_PRIMARY);
+        for (ExamTakingViewModel.PaletteItemState item : items) {
+            int idx = item.index();
+            if (idx < 0 || idx >= paletteButtons.size()) {
+                continue;
+            }
+            JButton btn = paletteButtons.get(idx);
+            switch (item.status()) {
+                case MARKED -> {
+                    btn.setBackground(new Color(250, 173, 20));
+                    btn.setForeground(Color.WHITE);
+                }
+                case ANSWERED -> {
+                    btn.setBackground(UITheme.PRIMARY_COLOR);
+                    btn.setForeground(Color.WHITE);
+                }
+                case UNANSWERED -> {
+                    btn.setBackground(Color.WHITE);
+                    btn.setForeground(UITheme.TEXT_PRIMARY);
+                }
             }
 
-            if (isCurrent) {
+            if (item.current()) {
                 btn.setBorder(BorderFactory.createLineBorder(new Color(9, 109, 217), 2, true));
             } else {
                 btn.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_COLOR, 1, true));
@@ -484,97 +416,54 @@ public class ExamTakingFrame extends JFrame {
         }
     }
 
-    private void confirmAndSubmitExam(boolean isForceAutoSubmit) {
-        if (!isForceAutoSubmit) {
-            Map<String, AnswerItemDto> answers = client.getAnswersMap();
-            int answeredCount = 0;
-            for (AnswerItemDto a : answers.values()) {
-                if (a.getSelectedOptionId() != null && !a.getSelectedOptionId().isBlank()) {
-                    answeredCount++;
-                }
-            }
-            int total = questions.size();
-            int unanswered = total - answeredCount;
+    private void showSubmitConfirmation(ExamTakingViewModel.SubmitConfirmation confirm) {
+        String confirmMessage = String.format(
+                "BẠN CÓ CHẮC CHẮN MUỐN NỘP BÀI THI?\n\n" +
+                "• Đã trả lời: %d / %d câu hỏi\n" +
+                "• Chưa trả lời: %d câu\n\n" +
+                "Lưu ý: Sau khi nộp bài, bạn sẽ không thể chỉnh sửa câu trả lời nữa!",
+                confirm.answeredCount(), confirm.totalQuestions(), confirm.unansweredCount());
 
-            String confirmMessage = String.format(
-                    "BẠN CÓ CHẮC CHẮN MUỐN NỘP BÀI THI?\n\n" +
-                    "• Đã trả lời: %d / %d câu hỏi\n" +
-                    "• Chưa trả lời: %d câu\n\n" +
-                    "Lưu ý: Sau khi nộp bài, bạn sẽ không thể chỉnh sửa câu trả lời nữa!",
-                    answeredCount, total, unanswered);
+        int choice = JOptionPane.showConfirmDialog(this,
+                confirmMessage, "Xác nhận nộp bài thi",
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
 
-            int choice = JOptionPane.showConfirmDialog(this,
-                    confirmMessage, "Xác nhận nộp bài thi",
-                    JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-
-            if (choice != JOptionPane.YES_OPTION) {
-                return;
-            }
+        if (choice == JOptionPane.YES_OPTION) {
+            viewModel.confirmSubmit();
         }
-
-        submitButton.setEnabled(false);
-        submitButton.setText("Đang nộp bài...");
-
-        client.submit(startExamData.getAttemptId())
-                .thenAccept(result -> SwingUtilities.invokeLater(() -> showResultDialog(result)))
-                .exceptionally(ex -> {
-                    SwingUtilities.invokeLater(() -> {
-                        submitButton.setEnabled(true);
-                        submitButton.setText("NỘP BÀI THI");
-                        JOptionPane.showMessageDialog(this,
-                                "Lỗi khi nộp bài: " + ex.getCause().getMessage() +
-                                "\nHãy thử lại hoặc nhờ giám thị trợ giúp.",
-                                "Lỗi nộp bài", JOptionPane.ERROR_MESSAGE);
-                    });
-                    return null;
-                });
     }
 
-    private void showResultDialog(SubmitResultDto result) {
-        // Clean up listeners
-        if (clientListener != null) {
-            client.removeListener(clientListener);
-        }
-
-        double score = result != null && result.getScore() != null ? result.getScore() : 0.0;
-        int correct = result != null ? result.getCorrectCount() : 0;
-        int total = result != null ? result.getTotalQuestions() : questions.size();
-
+    private void showResultDialog(ExamTakingViewModel.SubmitResultSummary summary) {
         String msg = String.format(
                 "CHÚC MỪNG BẠN ĐÃ HOÀN THÀNH BÀI THI!\n\n" +
                 "• Điểm số đạt được: %.2f / 10.0\n" +
                 "• Số câu đúng: %d / %d câu\n" +
                 "• Thời gian nộp bài: %s\n\n" +
                 "Kết quả thi đã được lưu thành công trên hệ thống máy chủ.",
-                score, correct, total, TIME_FORMAT.format(new Date()));
+                summary.score(), summary.correctCount(), summary.totalQuestions(), summary.submittedTimeText());
 
         JOptionPane.showMessageDialog(this, msg, "Kết quả thi trắc nghiệm", JOptionPane.INFORMATION_MESSAGE);
 
         this.dispose();
-        studentMainFrame.loadExams();
-        studentMainFrame.setVisible(true);
-    }
-
-    private void confirmExitExam() {
-        int res = JOptionPane.showConfirmDialog(this,
-                "Bài thi đang diễn ra! Nếu thoát màn hình, thời gian thi vẫn sẽ tiếp tục trôi.\n" +
-                "Bạn có chắc chắn muốn quay lại danh sách ca thi không?",
-                "Cảnh báo thoát bài thi", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-
-        if (res == JOptionPane.YES_OPTION) {
-            if (clientListener != null) {
-                client.removeListener(clientListener);
-            }
-            this.dispose();
-            studentMainFrame.loadExams();
-            studentMainFrame.setVisible(true);
+        if (onExamFinished != null) {
+            onExamFinished.run();
         }
     }
 
-    private String formatTime(long totalSeconds) {
-        if (totalSeconds < 0) totalSeconds = 0;
-        long minutes = totalSeconds / 60;
-        long seconds = totalSeconds % 60;
-        return String.format("%02d:%02d", minutes, seconds);
+    private void showExitConfirmation(ExamTakingViewModel.DialogMessage msg) {
+        int res = JOptionPane.showConfirmDialog(this,
+                msg.message(), msg.title(), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (res == JOptionPane.YES_OPTION) {
+            this.dispose();
+            if (onExamFinished != null) {
+                onExamFinished.run();
+            }
+        }
+    }
+
+    @Override
+    public void dispose() {
+        viewModel.dispose();
+        super.dispose();
     }
 }

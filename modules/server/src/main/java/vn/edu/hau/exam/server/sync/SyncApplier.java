@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.dto.AnswerItemDto;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.db.DatabaseManager;
+import vn.edu.hau.exam.server.persistence.DatabaseManager;
 import vn.edu.hau.exam.server.sync.model.SyncLogEntry;
 
 import java.sql.*;

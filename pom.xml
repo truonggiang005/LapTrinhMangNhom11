@@ -13,11 +13,11 @@
     <description>De 13 - He thong thi trac nghiem truc tuyen theo mo hinh da Server</description>
 
     <modules>
-        <module>common</module>
-        <module>server</module>
-        <module>client-lib</module>
-        <module>client-ui</module>
-        <module>tools</module>
+        <module>modules/shared/common</module>
+        <module>modules/client/client-lib</module>
+        <module>modules/client/client-ui</module>
+        <module>modules/server</module>
+        <module>modules/tools</module>
     </modules>
 
     <properties>

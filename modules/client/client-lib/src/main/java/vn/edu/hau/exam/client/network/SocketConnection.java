@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.client.net;
+package vn.edu.hau.exam.client.network;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

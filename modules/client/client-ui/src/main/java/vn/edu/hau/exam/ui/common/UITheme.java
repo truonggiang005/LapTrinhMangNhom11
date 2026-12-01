@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.ui.util;
+package vn.edu.hau.exam.ui.common;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLightLaf;

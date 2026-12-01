@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.tool;
+package vn.edu.hau.exam.tools;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

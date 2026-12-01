@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.client;
+package vn.edu.hau.exam.client.service;
 
 import vn.edu.hau.exam.common.enums.ErrorCode;
 

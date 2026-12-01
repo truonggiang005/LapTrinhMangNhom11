@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.client.cache;
+package vn.edu.hau.exam.client.service;
 
 import vn.edu.hau.exam.common.dto.ExamListResponse;
 

@@ -1,10 +1,9 @@
-package vn.edu.hau.exam.server.dao;
+package vn.edu.hau.exam.server.persistence;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.edu.hau.exam.common.dto.LogEntryDto;
 import vn.edu.hau.exam.common.dto.LogQueryResponse;
-import vn.edu.hau.exam.server.db.DatabaseManager;
 
 import java.sql.*;
 import java.util.ArrayList;

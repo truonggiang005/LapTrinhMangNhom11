@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.server.db;
+package vn.edu.hau.exam.server.persistence;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;

@@ -1,28 +1,24 @@
 package vn.edu.hau.exam.ui.view;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import vn.edu.hau.exam.client.ExamClient;
-import vn.edu.hau.exam.common.dto.AuthToken;
-import vn.edu.hau.exam.ui.util.UITheme;
-import vn.edu.hau.exam.ui.view.admin.AdminMainFrame;
-import vn.edu.hau.exam.ui.view.lecturer.LecturerMainFrame;
-import vn.edu.hau.exam.ui.view.student.StudentMainFrame;
+import vn.edu.hau.exam.ui.common.UITheme;
+import vn.edu.hau.exam.ui.viewmodel.LoginViewModel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.beans.PropertyChangeEvent;
+import java.util.function.Consumer;
 
 /**
- * Giao diện Đăng nhập kết nối tới Bộ điều phối máy chủ (Cổng 9000).
- * Tự động chuyển đến màn hình Sinh viên, Giảng viên hoặc Quản trị viên sau khi xác thực thành công.
+ * Giao diện Đăng nhập (View thuần túy theo mẫu MVVM).
+ * Chỉ dựng UI Swing, lắng nghe thay đổi trạng thái từ {@link LoginViewModel}
+ * và chuyển thao tác người dùng sang ViewModel.
  */
 public class LoginFrame extends JFrame {
 
-    private static final Logger log = LoggerFactory.getLogger(LoginFrame.class);
-
-    private final ExamClient client;
+    private final LoginViewModel viewModel;
+    private final Consumer<String> onAuthenticated;
 
     private JTextField hostField;
     private JTextField portField;
@@ -32,9 +28,11 @@ public class LoginFrame extends JFrame {
     private JButton loginButton;
     private JProgressBar progressBar;
 
-    public LoginFrame(ExamClient client) {
-        this.client = client;
+    public LoginFrame(LoginViewModel viewModel, Consumer<String> onAuthenticated) {
+        this.viewModel = viewModel;
+        this.onAuthenticated = onAuthenticated;
         initUI();
+        bindViewModel();
     }
 
     private void initUI() {
@@ -130,7 +128,7 @@ public class LoginFrame extends JFrame {
 
         // Status Label & Progress Bar
         gbc.gridy = row++;
-        statusLabel = new JLabel("Sẵn sàng kết nối tới hệ thống máy chủ", SwingConstants.CENTER);
+        statusLabel = new JLabel(viewModel.getStatusMessage(), SwingConstants.CENTER);
         statusLabel.setFont(UITheme.FONT_SMALL);
         statusLabel.setForeground(UITheme.TEXT_SECONDARY);
         card.add(statusLabel, gbc);
@@ -146,7 +144,7 @@ public class LoginFrame extends JFrame {
         gbc.insets = new Insets(12, 4, 4, 4);
         loginButton = UITheme.createPrimaryButton("ĐĂNG NHẬP");
         loginButton.setPreferredSize(new Dimension(0, 40));
-        loginButton.addActionListener(e -> performLogin());
+        loginButton.addActionListener(e -> onLoginSubmitted());
         card.add(loginButton, gbc);
 
         // Enter key shortcut
@@ -163,130 +161,63 @@ public class LoginFrame extends JFrame {
         setContentPane(mainPanel);
     }
 
-    private void performLogin() {
-        String host = hostField.getText().trim();
-        String portStr = portField.getText().trim();
-        String username = usernameField.getText().trim();
-        String password = new String(passwordField.getPassword()).trim();
-
-        if (host.isEmpty() || portStr.isEmpty() || username.isEmpty() || password.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Vui lòng nhập đầy đủ địa chỉ máy chủ, cổng, tên đăng nhập và mật khẩu!",
-                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        int port;
-        try {
-            port = Integer.parseInt(portStr);
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Cổng máy chủ phải là số nguyên dương hợp lệ!", "Lỗi cổng", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        setLoading(true, "Đang kết nối tới máy chủ " + host + ":" + port + "...");
-
-        client.connect(host, port)
-                .thenCompose(v -> {
-                    SwingUtilities.invokeLater(() -> statusLabel.setText("Đang xác thực thông tin đăng nhập..."));
-                    return client.login(username, password);
-                })
-                .thenAccept(tokenStr -> SwingUtilities.invokeLater(() -> {
-                    setLoading(false, "Đăng nhập thành công!");
-                    dispatchUserView();
-                }))
-                .exceptionally(ex -> {
-                    SwingUtilities.invokeLater(() -> {
-                        setLoading(false, "Đăng nhập thất bại");
-                        String err = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
-                        log.error("Lỗi đăng nhập: {}", err, ex);
-
-                        if (err.contains("Connection refused") || err.contains("connect")) {
-                            statusLabel.setText("Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại địa chỉ và cổng!");
-                            JOptionPane.showMessageDialog(this,
-                                    "Không thể kết nối tới máy chủ tại " + host + ":" + port + "!\n" +
-                                    "Vui lòng kiểm tra xem máy chủ hoặc bộ điều phối đã được khởi động chưa.",
-                                    "Lỗi kết nối", JOptionPane.ERROR_MESSAGE);
-                        } else {
-                            statusLabel.setText("Đăng nhập thất bại: " + err);
-                            JOptionPane.showMessageDialog(this,
-                                    "Đăng nhập thất bại: " + err,
-                                    "Lỗi đăng nhập", JOptionPane.ERROR_MESSAGE);
-                        }
-                    });
-                    return null;
-                });
+    private void bindViewModel() {
+        viewModel.addPropertyChangeListener(evt -> SwingUtilities.invokeLater(() -> onViewModelChanged(evt)));
     }
 
-    private void dispatchUserView() {
-        String role = client.getCurrentRole();
-        if (role == null || role.isBlank()) {
-            if (client.getCurrentToken() != null && client.getCurrentToken().getRole() != null) {
-                role = client.getCurrentToken().getRole().name();
+    private void onLoginSubmitted() {
+        viewModel.login(
+                hostField.getText(),
+                portField.getText(),
+                usernameField.getText(),
+                new String(passwordField.getPassword())
+        );
+    }
+
+    private void onViewModelChanged(PropertyChangeEvent evt) {
+        switch (evt.getPropertyName()) {
+            case LoginViewModel.PROP_LOADING -> {
+                boolean loading = Boolean.TRUE.equals(evt.getNewValue());
+                applyLoadingState(loading);
             }
-        }
-        if (role == null || role.isBlank()) {
-            String token = client.getSessionToken();
-            if (token != null && token.contains(".")) {
-                try {
-                    String[] parts = token.split("\\.");
-                    byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[0]);
-                    com.fasterxml.jackson.databind.JsonNode tokenNode = vn.edu.hau.exam.common.util.JsonUtil.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
-                    if (tokenNode.has("role")) {
-                        role = tokenNode.get("role").asText();
-                    }
-                } catch (Exception ignored) {}
+            case LoginViewModel.PROP_STATUS_MESSAGE ->
+                    statusLabel.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case LoginViewModel.PROP_PASSWORD ->
+                    passwordField.setText(evt.getNewValue() != null ? evt.getNewValue().toString() : "");
+            case LoginViewModel.PROP_VALIDATION_WARNING -> {
+                if (evt.getNewValue() instanceof LoginViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.WARNING_MESSAGE);
+                }
             }
-        }
-
-        if (role == null || role.isBlank()) {
-            JOptionPane.showMessageDialog(this, "Không tìm thấy phiên làm việc sau đăng nhập!", "Lỗi", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        this.setVisible(false);
-
-        switch (role.toUpperCase()) {
-            case "STUDENT":
-                StudentMainFrame studentFrame = new StudentMainFrame(client, this);
-                studentFrame.setVisible(true);
-                break;
-            case "LECTURER":
-                LecturerMainFrame lecturerFrame = new LecturerMainFrame(client, this);
-                lecturerFrame.setVisible(true);
-                break;
-            case "ADMIN":
-                AdminMainFrame adminFrame = new AdminMainFrame(client, this);
-                adminFrame.setVisible(true);
-                break;
-            default:
-                JOptionPane.showMessageDialog(this, "Vai trò không xác định: " + role, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                this.setVisible(true);
-                break;
+            case LoginViewModel.PROP_LOGIN_ERROR -> {
+                if (evt.getNewValue() instanceof LoginViewModel.DialogMessage msg) {
+                    JOptionPane.showMessageDialog(this, msg.message(), msg.title(), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+            case LoginViewModel.PROP_AUTHENTICATED_ROLE -> {
+                String role = (String) evt.getNewValue();
+                this.setVisible(false);
+                if (onAuthenticated != null) {
+                    onAuthenticated.accept(role);
+                }
+            }
+            default -> {
+            }
         }
     }
 
-    private void setLoading(boolean loading, String message) {
+    private void applyLoadingState(boolean loading) {
         progressBar.setVisible(loading);
         loginButton.setEnabled(!loading);
         hostField.setEnabled(!loading);
         portField.setEnabled(!loading);
         usernameField.setEnabled(!loading);
         passwordField.setEnabled(!loading);
-        statusLabel.setText(message);
         statusLabel.setForeground(loading ? UITheme.PRIMARY_COLOR : UITheme.TEXT_SECONDARY);
     }
 
     public void resetLoginForm() {
-        passwordField.setText("");
-        statusLabel.setText("Sẵn sàng kết nối tới hệ thống máy chủ");
-        statusLabel.setForeground(UITheme.TEXT_SECONDARY);
-        progressBar.setVisible(false);
-        loginButton.setEnabled(true);
-        hostField.setEnabled(true);
-        portField.setEnabled(true);
-        usernameField.setEnabled(true);
-        passwordField.setEnabled(true);
+        viewModel.resetForm();
         setVisible(true);
     }
 }

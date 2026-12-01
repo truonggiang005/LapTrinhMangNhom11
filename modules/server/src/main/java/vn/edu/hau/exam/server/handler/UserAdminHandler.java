@@ -15,9 +15,9 @@ import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.enums.UserRole;
 import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.dao.UserDao;
-import vn.edu.hau.exam.server.exception.ExamServerException;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.persistence.UserDao;
+import vn.edu.hau.exam.server.service.ExamServerException;
+import vn.edu.hau.exam.server.network.SocketContext;
 import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
 import java.util.HashMap;

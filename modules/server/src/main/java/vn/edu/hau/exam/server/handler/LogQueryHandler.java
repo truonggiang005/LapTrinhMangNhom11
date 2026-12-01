@@ -13,10 +13,10 @@ import vn.edu.hau.exam.common.enums.MessageType;
 import vn.edu.hau.exam.common.enums.UserRole;
 import vn.edu.hau.exam.common.util.HmacUtil;
 import vn.edu.hau.exam.common.util.JsonUtil;
-import vn.edu.hau.exam.server.dao.AuditLogDao;
-import vn.edu.hau.exam.server.dao.SyncLogDao;
-import vn.edu.hau.exam.server.lb.DistributionLogger;
-import vn.edu.hau.exam.server.net.SocketContext;
+import vn.edu.hau.exam.server.persistence.AuditLogDao;
+import vn.edu.hau.exam.server.persistence.SyncLogDao;
+import vn.edu.hau.exam.server.loadbalancer.DistributionLogger;
+import vn.edu.hau.exam.server.network.SocketContext;
 
 import java.util.ArrayList;
 import java.util.List;

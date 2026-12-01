@@ -1,8 +1,7 @@
-package vn.edu.hau.exam.server.dao;
+package vn.edu.hau.exam.server.persistence;
 
 import vn.edu.hau.exam.common.dto.LogEntryDto;
 import vn.edu.hau.exam.common.dto.LogQueryResponse;
-import vn.edu.hau.exam.server.db.DatabaseManager;
 import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
 import java.sql.*;

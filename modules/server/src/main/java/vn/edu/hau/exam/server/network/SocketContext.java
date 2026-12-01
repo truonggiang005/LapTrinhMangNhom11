@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.server.net;
+package vn.edu.hau.exam.server.network;
 
 import vn.edu.hau.exam.common.dto.AuthToken;
 

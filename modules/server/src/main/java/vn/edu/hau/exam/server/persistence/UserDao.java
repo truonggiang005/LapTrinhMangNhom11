@@ -1,4 +1,4 @@
-package vn.edu.hau.exam.server.dao;
+package vn.edu.hau.exam.server.persistence;
 
 import org.mindrot.jbcrypt.BCrypt;
 import org.slf4j.Logger;
@@ -10,8 +10,7 @@ import vn.edu.hau.exam.common.dto.UserListResponse;
 import vn.edu.hau.exam.common.enums.ErrorCode;
 import vn.edu.hau.exam.common.enums.UserRole;
 import vn.edu.hau.exam.common.model.User;
-import vn.edu.hau.exam.server.db.DatabaseManager;
-import vn.edu.hau.exam.server.exception.ExamServerException;
+import vn.edu.hau.exam.server.service.ExamServerException;
 import vn.edu.hau.exam.server.sync.SyncLogWriter;
 
 import java.sql.*;
