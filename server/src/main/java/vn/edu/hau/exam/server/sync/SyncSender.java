@@ -71,6 +71,7 @@ public class SyncSender {
         if (!running.get()) return;
 
         try {
+            Map<String, vn.edu.hau.exam.server.sync.model.SyncPeerStatus> states = syncPeerStateDao.getAllPeerStates();
             for (Map.Entry<String, SyncPeerConnection> entry : peerConnections.entrySet()) {
                 String peerId = entry.getKey();
                 SyncPeerConnection conn = entry.getValue();
@@ -79,12 +80,8 @@ public class SyncSender {
                     continue; // Skip disconnected peers, connection retry handles reconnect
                 }
 
-                // Query last acked sequence for this peer
-                Map<String, vn.edu.hau.exam.server.sync.model.SyncPeerStatus> states = syncPeerStateDao.getAllPeerStates();
-                long lastAckedSeq = 0L;
-                if (states.containsKey(peerId)) {
-                    lastAckedSeq = states.get(peerId).getLastAckedSeq();
-                }
+                // Query last acked sequence for this peer (supports catch-up after reconnect)
+                long lastAckedSeq = states.containsKey(peerId) ? states.get(peerId).getLastAckedSeq() : 0L;
 
                 // Fetch pending batch
                 List<SyncLogEntry> pendingBatch = syncPeerStateDao.getPendingLogsForPeer(localServerId, lastAckedSeq, batchSize);

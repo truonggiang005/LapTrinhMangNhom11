@@ -69,7 +69,7 @@ public class SyncPeerStateDao {
      */
     public void updateLastAckedSeq(String peerId, long ackedSeq) {
         String sql = "UPDATE sync_peer_state SET last_acked_seq = GREATEST(last_acked_seq, ?), " +
-                     "last_sync_time = NOW(), status = 'ACTIVE' WHERE peer_id = ?";
+                     "last_sync_time = NOW() WHERE peer_id = ?";
         try (Connection conn = dbManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, ackedSeq);
@@ -85,7 +85,7 @@ public class SyncPeerStateDao {
      */
     public void updateLastReceivedSeq(String peerId, long receivedSeq) {
         String sql = "UPDATE sync_peer_state SET last_received_seq = GREATEST(last_received_seq, ?), " +
-                     "last_sync_time = NOW(), status = 'ACTIVE' WHERE peer_id = ?";
+                     "last_sync_time = NOW() WHERE peer_id = ?";
         try (Connection conn = dbManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, receivedSeq);
@@ -93,21 +93,6 @@ public class SyncPeerStateDao {
             ps.executeUpdate();
         } catch (SQLException e) {
             log.error("Failed to update last_received_seq for peer {}: {}", peerId, e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Updates status of a peer (e.g. 'ACTIVE' or 'DOWN').
-     */
-    public void setPeerStatus(String peerId, String status) {
-        String sql = "UPDATE sync_peer_state SET status = ? WHERE peer_id = ?";
-        try (Connection conn = dbManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, status);
-            ps.setString(2, peerId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            log.error("Failed to update status for peer {}: {}", peerId, e.getMessage(), e);
         }
     }
 
@@ -230,31 +215,6 @@ public class SyncPeerStateDao {
     }
 
     /**
-     * Reads logs between fromSeq (exclusive) and toSeq (inclusive) for catch-up.
-     */
-    public List<SyncLogEntry> getLogsRange(String origin, long fromSeq, long toSeq, int limit) {
-        String sql = "SELECT id, origin, seq, op_id, table_name, record_id, op_type, version, payload_json, status, created_at " +
-                     "FROM sync_log WHERE origin = ? AND seq > ? AND seq <= ? " +
-                     "ORDER BY seq ASC LIMIT ?";
-        List<SyncLogEntry> list = new ArrayList<>();
-        try (Connection conn = dbManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, origin);
-            ps.setLong(2, fromSeq);
-            ps.setLong(3, toSeq);
-            ps.setInt(4, limit);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(mapSyncLog(rs));
-                }
-            }
-        } catch (SQLException e) {
-            log.error("Error getting log range: {}", e.getMessage(), e);
-        }
-        return list;
-    }
-
-    /**
      * Counts pending logs for origin.
      */
     public long countPendingLogs(String origin) {
@@ -287,26 +247,6 @@ public class SyncPeerStateDao {
             log.error("Error querying last seen seqs: {}", e.getMessage(), e);
         }
         return map;
-    }
-
-    /**
-     * Checks if old logs before fromSeq were already deleted (detects purge).
-     */
-    public boolean wereLogsPurged(String origin, long peerLastSeenSeq) {
-        String sql = "SELECT COALESCE(MIN(seq), 1) FROM sync_log WHERE origin = ?";
-        try (Connection conn = dbManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, origin);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    long minSeq = rs.getLong(1);
-                    return minSeq > peerLastSeenSeq + 1;
-                }
-            }
-        } catch (SQLException e) {
-            log.error("Error checking log purge: {}", e.getMessage(), e);
-        }
-        return false;
     }
 
     private SyncLogEntry mapSyncLog(ResultSet rs) throws SQLException {

@@ -44,8 +44,6 @@ public class SyncPeerConnection {
     private final AtomicBoolean connected = new AtomicBoolean(false);
 
     private Thread workerThread;
-    private final AtomicLong lastAckReceivedTime = new AtomicLong(System.currentTimeMillis());
-    private final AtomicLong lastSentSeq = new AtomicLong(0);
     private final AtomicLong currentLatencyMs = new AtomicLong(0);
 
     private static final int[] BACKOFF_SECONDS = {1, 2, 4, 8, 16, 30};
@@ -119,8 +117,6 @@ public class SyncPeerConnection {
 
             connected.set(true);
             backoffIndex = 0; // Reset backoff on successful connect
-            lastAckReceivedTime.set(System.currentTimeMillis());
-            syncPeerStateDao.setPeerStatus(peerId, "ACTIVE");
             log.info("Connected to peer {} sync port at {}:{}", peerId, host, port);
 
             // Send SYNC_HELLO handshake
@@ -128,7 +124,6 @@ public class SyncPeerConnection {
         } catch (Exception e) {
             connected.set(false);
             closeSocket();
-            syncPeerStateDao.setPeerStatus(peerId, "DOWN");
             log.warn("Cannot connect to peer {} at {}:{}: {}", peerId, host, port, e.getMessage());
         }
     }
@@ -168,12 +163,7 @@ public class SyncPeerConnection {
                 Message msg = JsonUtil.fromJson(line, Message.class);
                 handleIncomingMessage(msg);
             } catch (SocketTimeoutException te) {
-                // Check 3s ack timeout condition
-                long elapsed = System.currentTimeMillis() - lastAckReceivedTime.get();
-                if (elapsed > 3000 && lastSentSeq.get() > 0) {
-                    log.warn("Peer {} did not ACK within 3s (elapsed {}ms), marking DOWN", peerId, elapsed);
-                    syncPeerStateDao.setPeerStatus(peerId, "DOWN");
-                }
+                // Allow loop to re-check running and connected flags
             } catch (IOException e) {
                 if (running.get() && connected.get()) {
                     log.warn("Read error from peer {}: {}", peerId, e.getMessage());
@@ -188,8 +178,6 @@ public class SyncPeerConnection {
 
         if (MessageType.SYNC_ACK.name().equalsIgnoreCase(msg.getType())) {
             long now = System.currentTimeMillis();
-            lastAckReceivedTime.set(now);
-            syncPeerStateDao.setPeerStatus(peerId, "ACTIVE");
 
             String origin = msg.getOrigin() != null ? msg.getOrigin() : localServerId;
             long ackedSeq = msg.getSeq() != null ? msg.getSeq() : 0L;
@@ -226,15 +214,8 @@ public class SyncPeerConnection {
                 long peerSeenOurSeq = seqObj instanceof Number ? ((Number) seqObj).longValue() : 0L;
                 log.info("Peer {} last saw our seq: {}", peerId, peerSeenOurSeq);
 
-                // Update peer acked seq to what it already saw
+                // Update peer acked seq to what it already saw for catch-up
                 syncPeerStateDao.updateLastAckedSeq(peerId, peerSeenOurSeq);
-
-                // Check if catch-up needed
-                long ourCurrentSeq = syncPeerStateDao.countPendingLogs(localServerId);
-                long diff = ourCurrentSeq - peerSeenOurSeq;
-                if (diff > 50000 || syncPeerStateDao.wereLogsPurged(localServerId, peerSeenOurSeq)) {
-                    log.warn("Delta for peer {} is large (diff={}, purged), table sync needed", peerId, diff);
-                }
             }
         } catch (Exception e) {
             log.error("Error processing peer SYNC_HELLO: {}", e.getMessage(), e);
@@ -258,7 +239,6 @@ public class SyncPeerConnection {
             msg.setSeq(maxSeq);
             msg.setPayload(payload);
 
-            lastSentSeq.set(maxSeq);
             sendMessage(msg);
             log.debug("Sent SYNC_BATCH to peer {} with {} entries, maxSeq={}", peerId, entries.size(), maxSeq);
             return true;
@@ -283,7 +263,6 @@ public class SyncPeerConnection {
 
     private void handleDisconnect() {
         if (connected.compareAndSet(true, false)) {
-            syncPeerStateDao.setPeerStatus(peerId, "DOWN");
             log.warn("Disconnected from peer {}", peerId);
             closeSocket();
         }

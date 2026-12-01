@@ -14,7 +14,8 @@ import java.util.*;
 
 /**
  * Applies sync operations received from peer servers into the local database.
- * Strictly enforces Invariant 10 (Conflict Resolution) and Invariant 9 (No cascading sync logs).
+ * Uses Last-Write-Wins (LWW) based on updated_at (while preserving SUBMITTED attempt protection)
+ * and guarantees no cascading sync logs.
  */
 public class SyncApplier {
 
@@ -22,12 +23,10 @@ public class SyncApplier {
 
     private final DatabaseManager dbManager;
     private final SyncPeerStateDao syncPeerStateDao;
-    private final String localServerId;
 
     public SyncApplier(DatabaseManager dbManager, SyncPeerStateDao syncPeerStateDao, String localServerId) {
         this.dbManager = dbManager;
         this.syncPeerStateDao = syncPeerStateDao;
-        this.localServerId = localServerId;
     }
 
     /**
@@ -120,44 +119,27 @@ public class SyncApplier {
     }
 
     // =========================================================================
-    // INVARIANT 10: CONFLICT RESOLUTION RULES
+    // LAST-WRITE-WINS (updated_at) CONFLICT RESOLUTION
     // =========================================================================
 
-    /**
-     * Rule: Catalogs (questions) -> Higher version wins.
-     * If versions are equal, origin server with lower ID wins.
-     */
     private void applyQuestionOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         String qId = entry.getRecordId();
         int incomingVersion = entry.getVersion();
-        String origin = entry.getOrigin();
-
-        Integer localVersion = null;
-        String sqlCheck = "SELECT version FROM questions WHERE id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sqlCheck)) {
-            ps.setString(1, qId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    localVersion = rs.getInt("version");
-                }
-            }
-        }
-
-        if (localVersion != null) {
-            ConflictWinner winner = resolveCatalogConflict(incomingVersion, origin, localVersion, localServerId);
-            if (winner == ConflictWinner.LOCAL_WINS) {
-                log.debug("Question {} conflict: local version {} ({}) wins over incoming {} ({}), ignoring",
-                        qId, localVersion, localServerId, incomingVersion, origin);
-                return;
-            }
-        }
-
         JsonNode payload = parseJson(entry.getPayloadJson());
+        long incomingUpdatedAt = resolveIncomingUpdatedAt(entry, payload);
+
+        if (isLocalNewer(conn, "questions", qId, incomingUpdatedAt)) {
+            log.debug("Question {} LWW: local record is newer than incoming ({}), ignoring", qId, incomingUpdatedAt);
+            return;
+        }
+
+        Timestamp updatedTs = new Timestamp(incomingUpdatedAt);
         if ("QUESTION_DELETE".equalsIgnoreCase(entry.getOpType())) {
-            String sqlDelete = "UPDATE questions SET is_deleted = TRUE, version = ? WHERE id = ?";
+            String sqlDelete = "UPDATE questions SET is_deleted = TRUE, version = ?, updated_at = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(sqlDelete)) {
                 ps.setInt(1, incomingVersion);
-                ps.setString(2, qId);
+                ps.setTimestamp(2, updatedTs);
+                ps.setString(3, qId);
                 ps.executeUpdate();
             }
         } else {
@@ -168,10 +150,11 @@ public class SyncApplier {
             String content = payload.path("content").asText("");
             boolean deleted = payload.path("deleted").asBoolean(false);
 
-            String upsertSql = "INSERT INTO questions (id, subject, chapter, difficulty, content, is_deleted, version) " +
-                               "VALUES (?, ?, ?, ?, ?, ?, ?) " +
+            String upsertSql = "INSERT INTO questions (id, subject, chapter, difficulty, content, is_deleted, version, updated_at) " +
+                               "VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
                                "ON DUPLICATE KEY UPDATE subject = VALUES(subject), chapter = VALUES(chapter), " +
-                               "difficulty = VALUES(difficulty), content = VALUES(content), is_deleted = VALUES(is_deleted), version = VALUES(version)";
+                               "difficulty = VALUES(difficulty), content = VALUES(content), is_deleted = VALUES(is_deleted), " +
+                               "version = VALUES(version), updated_at = VALUES(updated_at)";
             try (PreparedStatement ps = conn.prepareStatement(upsertSql)) {
                 ps.setString(1, qId);
                 ps.setString(2, subject);
@@ -180,6 +163,7 @@ public class SyncApplier {
                 ps.setString(5, content);
                 ps.setBoolean(6, deleted);
                 ps.setInt(7, incomingVersion);
+                ps.setTimestamp(8, updatedTs);
                 ps.executeUpdate();
             }
 
@@ -210,36 +194,20 @@ public class SyncApplier {
     }
 
     /**
-     * Rule: Catalogs (exams / EXAM_PACKAGE) -> Higher version wins; if equal, lower origin wins.
-     * Bundles exams, exam_questions, exam_assignments atomically.
+     * Bundles exams, exam_questions, exam_assignments atomically using LWW by updated_at.
      */
     private void applyExamOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         JsonNode payload = parseJson(entry.getPayloadJson());
         String examId = entry.getRecordId();
         int incomingVersion = entry.getVersion();
-        String origin = entry.getOrigin();
-
-        Integer localVersion = null;
-        String sqlCheck = "SELECT version FROM exams WHERE id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sqlCheck)) {
-            ps.setString(1, examId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    localVersion = rs.getInt("version");
-                }
-            }
-        }
-
-        if (localVersion != null) {
-            ConflictWinner winner = resolveCatalogConflict(incomingVersion, origin, localVersion, localServerId);
-            if (winner == ConflictWinner.LOCAL_WINS) {
-                log.debug("Exam {} conflict: local version {} ({}) wins over incoming {} ({}), ignoring",
-                        examId, localVersion, localServerId, incomingVersion, origin);
-                return;
-            }
-        }
-
         JsonNode examNode = payload.has("exam") ? payload.get("exam") : payload;
+        long incomingUpdatedAt = resolveIncomingUpdatedAt(entry, examNode);
+
+        if (isLocalNewer(conn, "exams", examId, incomingUpdatedAt)) {
+            log.debug("Exam {} LWW: local record is newer than incoming ({}), ignoring", examId, incomingUpdatedAt);
+            return;
+        }
+
         String title = examNode.path("title").asText("");
         String subject = examNode.path("subject").asText("");
         int durationMinutes = examNode.path("durationMinutes").asInt(45);
@@ -251,13 +219,13 @@ public class SyncApplier {
         String status = examNode.path("status").asText("OPEN");
 
         String upsertExam = "INSERT INTO exams (id, title, subject, duration_minutes, start_time, end_time, " +
-                            "total_questions, max_score, show_score_type, status, version) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                            "total_questions, max_score, show_score_type, status, version, updated_at) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                             "ON DUPLICATE KEY UPDATE title = VALUES(title), subject = VALUES(subject), " +
                             "duration_minutes = VALUES(duration_minutes), start_time = VALUES(start_time), " +
                             "end_time = VALUES(end_time), total_questions = VALUES(total_questions), " +
                             "max_score = VALUES(max_score), show_score_type = VALUES(show_score_type), " +
-                            "status = VALUES(status), version = VALUES(version)";
+                            "status = VALUES(status), version = VALUES(version), updated_at = VALUES(updated_at)";
 
         try (PreparedStatement ps = conn.prepareStatement(upsertExam)) {
             ps.setString(1, examId);
@@ -271,6 +239,7 @@ public class SyncApplier {
             ps.setString(9, showScoreType);
             ps.setString(10, status);
             ps.setInt(11, incomingVersion);
+            ps.setTimestamp(12, new Timestamp(incomingUpdatedAt));
             ps.executeUpdate();
         }
 
@@ -309,33 +278,17 @@ public class SyncApplier {
         }
     }
 
-    /**
-     * Rule: Catalogs (users) -> Higher version wins; if equal, lower origin wins.
-     */
     private void applyUserOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         String userId = entry.getRecordId();
         int incomingVersion = entry.getVersion();
-        String origin = entry.getOrigin();
-
-        Integer localVersion = null;
-        String sqlCheck = "SELECT version FROM users WHERE id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sqlCheck)) {
-            ps.setString(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    localVersion = rs.getInt("version");
-                }
-            }
-        }
-
-        if (localVersion != null) {
-            ConflictWinner winner = resolveCatalogConflict(incomingVersion, origin, localVersion, localServerId);
-            if (winner == ConflictWinner.LOCAL_WINS) {
-                return;
-            }
-        }
-
         JsonNode payload = parseJson(entry.getPayloadJson());
+        long incomingUpdatedAt = resolveIncomingUpdatedAt(entry, payload);
+
+        if (isLocalNewer(conn, "users", userId, incomingUpdatedAt)) {
+            log.debug("User {} LWW: local record is newer than incoming ({}), ignoring", userId, incomingUpdatedAt);
+            return;
+        }
+
         String username = payload.path("username").asText("");
         String passwordHash = payload.path("passwordHash").asText("");
         String fullName = payload.path("fullName").asText("");
@@ -344,15 +297,17 @@ public class SyncApplier {
         String className = payload.has("className") ? payload.path("className").asText(null) : null;
         String status = payload.path("status").asText(payload.path("isLocked").asBoolean(false) ? "LOCKED" : "ACTIVE");
 
-        String upsertUser = "INSERT INTO users (id, username, password_hash, full_name, email, role, class_name, status, version) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+        String upsertUser = "INSERT INTO users (id, username, password_hash, full_name, email, role, class_name, status, version, updated_at) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                             "ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), email = VALUES(email), " +
-                            "role = VALUES(role), class_name = VALUES(class_name), status = VALUES(status), version = VALUES(version)";
+                            "role = VALUES(role), class_name = VALUES(class_name), status = VALUES(status), " +
+                            "version = VALUES(version), updated_at = VALUES(updated_at)";
         if (!passwordHash.isEmpty()) {
-            upsertUser = "INSERT INTO users (id, username, password_hash, full_name, email, role, class_name, status, version) " +
-                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+            upsertUser = "INSERT INTO users (id, username, password_hash, full_name, email, role, class_name, status, version, updated_at) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                          "ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), full_name = VALUES(full_name), " +
-                         "email = VALUES(email), role = VALUES(role), class_name = VALUES(class_name), status = VALUES(status), version = VALUES(version)";
+                         "email = VALUES(email), role = VALUES(role), class_name = VALUES(class_name), status = VALUES(status), " +
+                         "version = VALUES(version), updated_at = VALUES(updated_at)";
         }
 
         try (PreparedStatement ps = conn.prepareStatement(upsertUser)) {
@@ -365,14 +320,13 @@ public class SyncApplier {
             ps.setString(7, className);
             ps.setString(8, status);
             ps.setInt(9, incomingVersion);
+            ps.setTimestamp(10, new Timestamp(incomingUpdatedAt));
             ps.executeUpdate();
         }
     }
 
     /**
-     * Rule: attempts
-     * - SUBMITTED cannot be overwritten by IN_PROGRESS.
-     * - If two SUBMITTED attempts: earlier submit_time wins.
+     * Applies attempts sync using LWW by updated_at while protecting already-SUBMITTED attempts.
      */
     private void applyAttemptOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         String attemptId = entry.getRecordId();
@@ -394,36 +348,40 @@ public class SyncApplier {
         }
 
         String localStatus = null;
-        Timestamp localSubmitTime = null;
-        String checkSql = "SELECT status, submit_time FROM attempts WHERE id = ?";
+        Timestamp localUpdatedAt = null;
+        String checkSql = "SELECT status, updated_at FROM attempts WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
             ps.setString(1, attemptId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     localStatus = rs.getString("status");
-                    localSubmitTime = rs.getTimestamp("submit_time");
+                    localUpdatedAt = rs.getTimestamp("updated_at");
                 }
             }
         }
 
         String incomingStatus = payload.path("status").asText("IN_PROGRESS");
+        long incomingUpdatedAt = resolveIncomingUpdatedAt(entry, payload);
         Long incomingSubmitTimeVal = payload.has("submitTime") ? payload.path("submitTime").asLong() : null;
         Timestamp incomingSubmitTime = incomingSubmitTimeVal != null ? new Timestamp(incomingSubmitTimeVal) : null;
-        Long localSubmitTimeVal = localSubmitTime != null ? localSubmitTime.getTime() : null;
 
-        if (localStatus != null) {
-            ConflictWinner winner = resolveAttemptConflict(incomingStatus, incomingSubmitTimeVal, localStatus, localSubmitTimeVal);
-            if (winner == ConflictWinner.LOCAL_WINS) {
-                log.info("Attempt {} conflict resolved: local (status={}, submitTime={}) wins over incoming (status={}, submitTime={}), ignoring.",
-                        attemptId, localStatus, localSubmitTime, incomingStatus, incomingSubmitTime);
-                return;
-            }
+        boolean localSubmitted = "SUBMITTED".equalsIgnoreCase(localStatus);
+        boolean incomingSubmitted = "SUBMITTED".equalsIgnoreCase(incomingStatus);
+        if (localSubmitted && !incomingSubmitted) {
+            log.info("Attempt {} is already SUBMITTED locally, ignoring incoming {} status.", attemptId, incomingStatus);
+            return;
+        }
+        if (localStatus != null && !(incomingSubmitted && !localSubmitted)
+                && localUpdatedAt != null && localUpdatedAt.getTime() > incomingUpdatedAt) {
+            log.debug("Attempt {} LWW: local updated_at wins over incoming ({}), ignoring.", attemptId, incomingUpdatedAt);
+            return;
         }
 
+        Timestamp updatedTs = new Timestamp(incomingUpdatedAt);
         if ("ATTEMPT_CREATE".equalsIgnoreCase(entry.getOpType()) && localStatus == null) {
             String insertAttempt = "INSERT INTO attempts (id, exam_id, student_id, seed, start_time, deadline, " +
-                                   "server_id, status, total_questions, version, created_at) " +
-                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+                                   "server_id, status, total_questions, version, created_at, updated_at) " +
+                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)";
             try (PreparedStatement ps = conn.prepareStatement(insertAttempt)) {
                 ps.setString(1, attemptId);
                 ps.setString(2, payload.path("examId").asText());
@@ -435,39 +393,37 @@ public class SyncApplier {
                 ps.setString(8, incomingStatus);
                 ps.setInt(9, payload.path("totalQuestions").asInt(40));
                 ps.setInt(10, entry.getVersion());
+                ps.setTimestamp(11, updatedTs);
                 ps.executeUpdate();
             }
         } else {
-            // Update to SUBMITTED or reassign
             Double score = payload.has("score") ? payload.path("score").asDouble() : null;
             Integer correctCount = payload.has("correctCount") ? payload.path("correctCount").asInt() : null;
             boolean isLate = payload.path("isLate").asBoolean(false);
 
             String updateSql = "UPDATE attempts SET status = ?, submit_time = ?, score = ?, correct_count = ?, " +
-                               "is_late = ?, version = GREATEST(version, ?) WHERE id = ?";
+                               "is_late = ?, version = GREATEST(version, ?), updated_at = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
                 ps.setString(1, incomingStatus);
-                ps.setTimestamp(2, incomingSubmitTime != null ? incomingSubmitTime : new Timestamp(System.currentTimeMillis()));
+                ps.setTimestamp(2, incomingSubmitTime != null ? incomingSubmitTime : updatedTs);
                 if (score != null) ps.setDouble(3, score); else ps.setNull(3, Types.DECIMAL);
                 if (correctCount != null) ps.setInt(4, correctCount); else ps.setNull(4, Types.INTEGER);
                 ps.setBoolean(5, isLate);
                 ps.setInt(6, entry.getVersion());
-                ps.setString(7, attemptId);
+                ps.setTimestamp(7, updatedTs);
+                ps.setString(8, attemptId);
                 ps.executeUpdate();
             }
         }
     }
 
     /**
-     * Rule: attempt_answers
-     * - updated_at later wins.
-     * - BUT ignore answers updated after the submit_time of a SUBMITTED attempt!
+     * Applies attempt_answers sync using LWW by updated_at while discarding answers after submit_time.
      */
     private void applyAnswersOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         JsonNode payload = parseJson(entry.getPayloadJson());
         String attemptId = payload.has("attemptId") ? payload.path("attemptId").asText() : entry.getRecordId();
 
-        // 1. Check attempt's submit_time
         String attemptStatus = null;
         Timestamp submitTime = null;
         String checkAttemptSql = "SELECT status, submit_time FROM attempts WHERE id = ?";
@@ -491,10 +447,8 @@ public class SyncApplier {
 
         if (answers == null || answers.isEmpty()) return;
 
-        long incomingTime = entry.getCreatedAt();
-
-        // Conflict Rule: Discard answers after submit_time if attempt is SUBMITTED
-        if (shouldDiscardAnswer(isAttemptSubmitted, submitTimeMs, incomingTime)) {
+        long incomingTime = resolveIncomingUpdatedAt(entry, payload);
+        if (isAttemptSubmitted && incomingTime > submitTimeMs) {
             log.info("Discarding incoming answers for attempt {} because updated_at ({}) > submit_time ({})",
                     attemptId, incomingTime, submitTimeMs);
             return;
@@ -526,7 +480,7 @@ public class SyncApplier {
     }
 
     /**
-     * Rule: audit_log -> Append-only, deduplicate by id.
+     * Append-only audit_log insertion, deduplicated by id.
      */
     private void applyAuditLogOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         JsonNode payload = parseJson(entry.getPayloadJson());
@@ -548,79 +502,10 @@ public class SyncApplier {
         }
     }
 
-    public enum ConflictWinner {
-        INCOMING_WINS,
-        LOCAL_WINS
-    }
-
-    /**
-     * Invariant 10: Catalogs -> Higher version wins.
-     * If versions are equal, origin server with lower ID wins.
-     */
-    public static ConflictWinner resolveCatalogConflict(int incomingVersion, String incomingOrigin,
-                                                         int localVersion, String localOrigin) {
-        if (incomingVersion > localVersion) return ConflictWinner.INCOMING_WINS;
-        if (incomingVersion < localVersion) return ConflictWinner.LOCAL_WINS;
-        // Equal version tie-breaker: lower origin server ID wins
-        return compareOrigin(incomingOrigin, localOrigin) < 0 ? ConflictWinner.INCOMING_WINS : ConflictWinner.LOCAL_WINS;
-    }
-
-    /**
-     * Invariant 10: attempts
-     * - SUBMITTED cannot be overwritten by IN_PROGRESS.
-     * - If both SUBMITTED, earlier submit_time wins.
-     */
-    public static ConflictWinner resolveAttemptConflict(String incomingStatus, Long incomingSubmitTime,
-                                                        String localStatus, Long localSubmitTime) {
-        if ("SUBMITTED".equalsIgnoreCase(localStatus) && "IN_PROGRESS".equalsIgnoreCase(incomingStatus)) {
-            return ConflictWinner.LOCAL_WINS;
-        }
-        if ("IN_PROGRESS".equalsIgnoreCase(localStatus) && "SUBMITTED".equalsIgnoreCase(incomingStatus)) {
-            return ConflictWinner.INCOMING_WINS;
-        }
-        if ("SUBMITTED".equalsIgnoreCase(localStatus) && "SUBMITTED".equalsIgnoreCase(incomingStatus)) {
-            if (localSubmitTime != null && incomingSubmitTime != null) {
-                if (incomingSubmitTime < localSubmitTime) {
-                    return ConflictWinner.INCOMING_WINS;
-                }
-                return ConflictWinner.LOCAL_WINS;
-            }
-        }
-        return ConflictWinner.INCOMING_WINS;
-    }
-
-    /**
-     * Invariant 10: attempt_answers
-     * - Discard answers updated after the submit_time of a SUBMITTED attempt.
-     */
-    public static boolean shouldDiscardAnswer(boolean isAttemptSubmitted, long attemptSubmitTime, long answerUpdatedAt) {
-        return isAttemptSubmitted && answerUpdatedAt > attemptSubmitTime;
-    }
-
-    /**
-     * Invariant 10: attempt_answers
-     * - Later updated_at wins.
-     */
-    public static ConflictWinner resolveAnswerConflict(long incomingUpdatedAt, long localUpdatedAt) {
-        return incomingUpdatedAt >= localUpdatedAt ? ConflictWinner.INCOMING_WINS : ConflictWinner.LOCAL_WINS;
-    }
-
-    public static int compareOrigin(String origin1, String origin2) {
-        if (origin1 == null && origin2 == null) return 0;
-        if (origin1 == null) return -1;
-        if (origin2 == null) return 1;
-        try {
-            int i1 = Integer.parseInt(origin1.replaceAll("\\D+", ""));
-            int i2 = Integer.parseInt(origin2.replaceAll("\\D+", ""));
-            return Integer.compare(i1, i2);
-        } catch (Exception e) {
-            return origin1.compareTo(origin2);
-        }
-    }
-
     private void applyRetakeOperation(Connection conn, SyncLogEntry entry) throws SQLException {
         String requestId = entry.getRecordId();
         JsonNode payload = parseJson(entry.getPayloadJson());
+        long incomingUpdatedAt = resolveIncomingUpdatedAt(entry, payload);
 
         if ("DELETE".equalsIgnoreCase(entry.getOpType())) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM retake_requests WHERE id = ?")) {
@@ -630,16 +515,22 @@ public class SyncApplier {
             return;
         }
 
+        if (isLocalNewer(conn, "retake_requests", requestId, incomingUpdatedAt)) {
+            log.debug("RetakeRequest {} LWW: local record is newer than incoming ({}), ignoring", requestId, incomingUpdatedAt);
+            return;
+        }
+
         String examId = payload.path("examId").asText();
         String studentId = payload.path("studentId").asText();
         String studentCode = payload.path("studentCode").asText("");
         String studentName = payload.path("studentName").asText("");
         String reason = payload.path("reason").asText("");
         String status = payload.path("status").asText("PENDING");
+        Timestamp updatedTs = new Timestamp(incomingUpdatedAt);
 
         String upsertSql = "INSERT INTO retake_requests (id, exam_id, student_id, student_code, student_name, reason, status, created_at, updated_at) " +
-                           "VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW()) " +
-                           "ON DUPLICATE KEY UPDATE status = VALUES(status), updated_at = NOW()";
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?) " +
+                           "ON DUPLICATE KEY UPDATE status = VALUES(status), updated_at = VALUES(updated_at)";
 
         try (PreparedStatement ps = conn.prepareStatement(upsertSql)) {
             ps.setString(1, requestId);
@@ -649,9 +540,44 @@ public class SyncApplier {
             ps.setString(5, studentName);
             ps.setString(6, reason);
             ps.setString(7, status);
+            ps.setTimestamp(8, updatedTs);
             ps.executeUpdate();
         }
         log.info("Applied retake_requests sync: id={}, status={}", requestId, status);
+    }
+
+    private boolean isLocalNewer(Connection conn, String tableName, String id, long incomingUpdatedAt) throws SQLException {
+        String sqlCheck = switch (tableName) {
+            case "questions" -> "SELECT updated_at FROM questions WHERE id = ?";
+            case "exams" -> "SELECT updated_at FROM exams WHERE id = ?";
+            case "users" -> "SELECT updated_at FROM users WHERE id = ?";
+            case "retake_requests" -> "SELECT updated_at FROM retake_requests WHERE id = ?";
+            default -> throw new IllegalArgumentException("Unsupported table for LWW check: " + tableName);
+        };
+        try (PreparedStatement ps = conn.prepareStatement(sqlCheck)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Timestamp localUpdatedAt = rs.getTimestamp("updated_at");
+                    return localUpdatedAt != null && localUpdatedAt.getTime() > incomingUpdatedAt;
+                }
+            }
+        }
+        return false;
+    }
+
+    private long resolveIncomingUpdatedAt(SyncLogEntry entry, JsonNode payload) {
+        if (payload != null) {
+            if (payload.hasNonNull("updatedAt") && payload.get("updatedAt").isNumber()) {
+                long val = payload.get("updatedAt").asLong(0L);
+                if (val > 0L) return val;
+            }
+            if (payload.hasNonNull("updated_at") && payload.get("updated_at").isNumber()) {
+                long val = payload.get("updated_at").asLong(0L);
+                if (val > 0L) return val;
+            }
+        }
+        return entry.getCreatedAt() > 0L ? entry.getCreatedAt() : System.currentTimeMillis();
     }
 
     private JsonNode parseJson(String json) {

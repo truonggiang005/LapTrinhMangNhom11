@@ -238,14 +238,12 @@ public class SyncManager {
         long pending = syncPeerStateDao.countPendingLogs(serverId);
         Map<String, SyncPeerStatus> peerStates = syncPeerStateDao.getAllPeerStates();
 
-        // Enrich with real-time latency
+        // Enrich with real-time socket connection state & latency
         for (Map.Entry<String, SyncPeerStatus> entry : peerStates.entrySet()) {
             SyncPeerConnection conn = peerConnections.get(entry.getKey());
             if (conn != null) {
                 entry.getValue().setLatencyMs(conn.getLatencyMs());
-                if (!conn.isConnected()) {
-                    entry.getValue().setStatus("DOWN");
-                }
+                entry.getValue().setStatus(conn.isConnected() ? "ACTIVE" : "DOWN");
             }
         }
 
