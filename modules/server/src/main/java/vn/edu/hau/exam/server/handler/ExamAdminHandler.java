@@ -107,8 +107,13 @@ public class ExamAdminHandler implements MessageHandler {
 
         // Check if readiness check is requested
         if (node.has("checkReadiness") && node.get("checkReadiness").asBoolean()) {
-            ExamReadinessDto readiness = examDao.getExamReadiness(examId,
-                    syncManager != null ? syncManager.getSyncPeerStateDao() : null, localServerId);
+            ExamReadinessDto readiness = examDao.getExamReadiness(
+                    examId,
+                    syncManager != null ? syncManager.getSyncPeerStateDao() : null,
+                    syncManager != null && syncManager.getSyncStatus() != null
+                            ? syncManager.getSyncStatus().getPeerStates()
+                            : null,
+                    localServerId);
             return Message.ok(MessageType.EXAM_MONITOR, request.getRequestId(), readiness);
         }
 

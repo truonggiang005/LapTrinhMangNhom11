@@ -178,7 +178,7 @@ public class AdminMainFrame extends JFrame {
                 lbl.setHorizontalAlignment(SwingConstants.CENTER);
                 lbl.setFont(UITheme.FONT_BOLD);
                 String st = val != null ? val.toString() : "";
-                if (st.contains("hoạt động") || "UP".equalsIgnoreCase(st)) {
+                if (isActiveStatusText(st)) {
                     lbl.setForeground(UITheme.SUCCESS_COLOR);
                     lbl.setText("● Đang hoạt động");
                 } else {
@@ -191,6 +191,16 @@ public class AdminMainFrame extends JFrame {
 
         panel.add(new JScrollPane(serverTable), BorderLayout.CENTER);
         return panel;
+    }
+
+    static boolean isActiveStatusText(String statusText) {
+        if (statusText == null) {
+            return false;
+        }
+        String normalized = statusText.trim();
+        return "Đang hoạt động".equalsIgnoreCase(normalized)
+                || "● Đang hoạt động".equalsIgnoreCase(normalized)
+                || "UP".equalsIgnoreCase(normalized);
     }
 
     // =========================================================================

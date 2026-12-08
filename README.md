@@ -31,6 +31,10 @@ LapTrinhMangNhom11/
 ├── scripts/
 │   ├── setup_databases.ps1             # Script PowerShell tạo và nạp dữ liệu 4 CSDL cục bộ
 │   ├── run_server_1.bat                # Khởi động Server 1 (9001) + Load Balancer (9000)
+│   ├── run_server_2.bat                # Khởi động Server 2 (9002)
+│   ├── run_server_3.bat                # Khởi động Server 3 (9003)
+│   ├── run_server_4.bat                # Khởi động Server 4 (9004)
+│   ├── run_all_servers.bat             # Khởi động đồng thời cả 4 Server (9001..9004) + LB (9000)
 │   └── run_client.bat                  # Mở ứng dụng Desktop Client (Swing UI)
 └── modules/
     ├── shared/
@@ -108,21 +112,16 @@ docker compose up -d
 *(Nếu chạy qua Docker, hãy điều chỉnh `db.port` / `db.password` hoặc URL kết nối cho từng server trong `modules/shared/common/src/main/resources/application.properties` trước khi build.)*
 
 ### Bước 3: Khởi động Server và Client
-1. Chạy Server 1 + Load Balancer (cổng `9001` & `9000`):
+1. **Cách 1 — Khởi động cả cụm 4 Server trên 4 cổng (`9001`–`9004` + Load Balancer `9000`):**
    ```bat
-   scripts\run_server_1.bat
+   scripts\run_all_servers.bat
    ```
-   *(Tùy chọn chạy thêm Server 2–4 trên các cửa sổ terminal riêng để đủ cụm 4 node và đồng bộ)*:
-   ```powershell
-   java -jar modules/server/target/server-1.0.0.jar 2
-   java -jar modules/server/target/server-1.0.0.jar 3
-   java -jar modules/server/target/server-1.0.0.jar 4
-   ```
+   *(Hoặc chạy riêng từng cửa sổ bằng `scripts\run_server_1.bat` .. `scripts\run_server_4.bat` nếu muốn bật/tắt độc lập từng máy chủ để kiểm tra failover.)*
 2. Mở Desktop Client:
    ```bat
    scripts\run_client.bat
    ```
-   Kết nối mặc định tới `localhost:9000`.
+   Kết nối mặc định qua Load Balancer tại `localhost:9000`, hoặc nhập trực tiếp cổng `9001`–`9004` để kết nối thẳng từng server.
 
 ---
 

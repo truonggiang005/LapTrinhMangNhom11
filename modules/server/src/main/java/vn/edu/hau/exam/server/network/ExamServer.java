@@ -149,6 +149,11 @@ public class ExamServer {
                 () -> (loadBalancer != null ? loadBalancer.getDistributionLogger() : null));
         router.registerHandler(MessageType.LOG_QUERY, logQueryHandler);
 
+        ClusterStatusHandler clusterStatusHandler = new ClusterStatusHandler(
+                serverIndex, activeConnections::get, () -> loadBalancer);
+        router.registerHandler(MessageType.ADMIN_STATUS, clusterStatusHandler);
+        router.registerHandler(MessageType.ADMIN_SET_ALGO, clusterStatusHandler);
+
         // 3. Initialize Thread Pools
         // Business Thread Pool: 10 core threads, 50 max threads, 100 queue capacity
         this.businessThreadPool = new ThreadPoolExecutor(

@@ -88,6 +88,7 @@ public class LoginFrame extends JFrame {
         portField = new JTextField("9000", 5);
         portField.setFont(UITheme.FONT_BODY);
         portField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Cổng");
+        portField.setToolTipText("9000: Load Balancer | 9001-9004: Kết nối trực tiếp Server 1-4");
 
         serverPanel.add(hostField, BorderLayout.CENTER);
         serverPanel.add(portField, BorderLayout.EAST);
@@ -153,7 +154,7 @@ public class LoginFrame extends JFrame {
         mainPanel.add(card, BorderLayout.CENTER);
 
         // Footer note
-        JLabel footerLabel = new JLabel("Mô hình phân tán 4 máy chủ - Cổng điều phối 9000 - Nhóm 11", SwingConstants.CENTER);
+        JLabel footerLabel = new JLabel("Mô hình phân tán 4 máy chủ - LB: 9000 | Trực tiếp: 9001-9004 - Nhóm 11", SwingConstants.CENTER);
         footerLabel.setFont(UITheme.FONT_SMALL);
         footerLabel.setForeground(UITheme.TEXT_SECONDARY);
         mainPanel.add(footerLabel, BorderLayout.SOUTH);

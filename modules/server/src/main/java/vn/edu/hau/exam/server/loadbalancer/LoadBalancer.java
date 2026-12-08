@@ -65,9 +65,16 @@ public class LoadBalancer {
     private final SessionRegistry sessionRegistry = new SessionRegistry();
     private final DistributionLogger distributionLogger = new DistributionLogger();
     private final AtomicInteger failoverCount = new AtomicInteger(0);
+    private final ConcurrentHashMap<Integer, AtomicBoolean> heartbeatInFlight = new ConcurrentHashMap<>();
 
     private final ScheduledExecutorService heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "lb-heartbeat");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private final ExecutorService heartbeatWorkerPool = Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "lb-heartbeat-worker");
         t.setDaemon(true);
         return t;
     });
@@ -110,8 +117,8 @@ public class LoadBalancer {
             acceptThread.setDaemon(true);
             acceptThread.start();
 
-            // Start 1-second heartbeat task
-            heartbeatScheduler.scheduleAtFixedRate(this::performHeartbeat, 1, 1, TimeUnit.SECONDS);
+            // Start 1-second heartbeat task immediately so offline/online states converge quickly
+            heartbeatScheduler.scheduleAtFixedRate(this::performHeartbeat, 0, 1, TimeUnit.SECONDS);
 
             log.info("Load Balancer is LISTENING on port {}", port);
         }
@@ -121,6 +128,7 @@ public class LoadBalancer {
         if (running.compareAndSet(true, false)) {
             log.info("Stopping Load Balancer...");
             heartbeatScheduler.shutdown();
+            heartbeatWorkerPool.shutdownNow();
             connectionPool.close();
             clientHandlerPool.shutdown();
 
@@ -524,35 +532,52 @@ public class LoadBalancer {
 
     private void performHeartbeat() {
         for (BackendServerInfo server : backendServers) {
-            long tSend = System.currentTimeMillis();
-            Message pingReq = Message.request(MessageType.PING, "LB-PING-" + server.getServerId() + "-" + UUID.randomUUID());
-            pingReq.setPayload(Map.of("downServers", getDownServerIds()));
+            AtomicBoolean inFlight = heartbeatInFlight.computeIfAbsent(server.getServerId(), id -> new AtomicBoolean(false));
+            if (!inFlight.compareAndSet(false, true)) {
+                continue;
+            }
 
-            connectionPool.forward(server.getServerId(), pingReq, 2).thenAccept(pong -> {
-                long tRecv = System.currentTimeMillis();
-                long rtt = tRecv - tSend;
-                Long serverTime = pong.getServerTime();
-                long sTime = serverTime != null ? serverTime : tRecv;
+            heartbeatWorkerPool.execute(() -> {
+                try {
+                    long tSend = System.currentTimeMillis();
+                    Message pingReq = Message.request(MessageType.PING, "LB-PING-" + server.getServerId() + "-" + UUID.randomUUID());
+                    pingReq.setPayload(Map.of("downServers", getDownServerIds()));
 
-                ServerStatus prevStatus = server.getStatus();
-                server.recordPong(sTime, rtt, tRecv);
+                    connectionPool.forward(server.getServerId(), pingReq, 2).whenComplete((pong, ex) -> {
+                        try {
+                            if (ex != null || pong == null) {
+                                ServerStatus prevStatus = server.getStatus();
+                                server.recordFailure();
+                                if (prevStatus == ServerStatus.UP && server.getStatus() == ServerStatus.DOWN) {
+                                    log.error("ALERT: Server {} transitioned to DOWN (3 consecutive missed heartbeats)!", server.getServerId());
+                                    triggerFailoverForServer(server.getServerId());
+                                }
+                                return;
+                            }
 
-                if (prevStatus != ServerStatus.UP && server.getStatus() == ServerStatus.UP) {
-                    log.info("Server {} transitioned to UP (3 consecutive PONGs confirmed)", server.getServerId());
+                            long tRecv = System.currentTimeMillis();
+                            long rtt = tRecv - tSend;
+                            Long serverTime = pong.getServerTime();
+                            long sTime = serverTime != null ? serverTime : tRecv;
+
+                            ServerStatus prevStatus = server.getStatus();
+                            server.recordPong(sTime, rtt, tRecv);
+
+                            if (prevStatus != ServerStatus.UP && server.getStatus() == ServerStatus.UP) {
+                                log.info("Server {} transitioned to UP (3 consecutive PONGs confirmed)", server.getServerId());
+                            }
+
+                            // Check clock skew > 1 second
+                            if (Math.abs(server.getClockSkewMs()) > 1000) {
+                                log.warn("ALERT: Clock skew on Server {} exceeded 1000ms (skew={}ms)!", server.getServerId(), server.getClockSkewMs());
+                            }
+                        } finally {
+                            inFlight.set(false);
+                        }
+                    });
+                } catch (Exception e) {
+                    inFlight.set(false);
                 }
-
-                // Check clock skew > 1 second
-                if (Math.abs(server.getClockSkewMs()) > 1000) {
-                    log.warn("ALERT: Clock skew on Server {} exceeded 1000ms (skew={}ms)!", server.getServerId(), server.getClockSkewMs());
-                }
-            }).exceptionally(ex -> {
-                ServerStatus prevStatus = server.getStatus();
-                server.recordFailure();
-                if (prevStatus == ServerStatus.UP && server.getStatus() == ServerStatus.DOWN) {
-                    log.error("ALERT: Server {} transitioned to DOWN (3 consecutive missed heartbeats)!", server.getServerId());
-                    triggerFailoverForServer(server.getServerId());
-                }
-                return null;
             });
         }
     }
@@ -679,9 +704,17 @@ public class LoadBalancer {
     // ==========================================
 
     private void handleAdminStatus(Message req, BufferedWriter writer) {
+        sendResponse(writer, Message.ok(MessageType.ADMIN_STATUS, req.getRequestId(), buildStatusPayload()));
+    }
+
+    /**
+     * Builds the real-time cluster status payload shared by LoadBalancer and direct admin status queries.
+     */
+    public Map<String, Object> buildStatusPayload() {
         Map<String, Object> payload = new HashMap<>();
         payload.put("algorithm", serverSelector.getAlgorithm().name());
         payload.put("totalConnections", activeConnections.get());
+        payload.put("activeSessions", sessionRegistry.getActiveSessionCount());
         payload.put("failoverCount", failoverCount.get());
         payload.put("downServers", getDownServerIds());
 
@@ -701,35 +734,41 @@ public class LoadBalancer {
             serversList.add(sMap);
         }
         payload.put("servers", serversList);
-
-        sendResponse(writer, Message.ok(MessageType.ADMIN_STATUS, req.getRequestId(), payload));
+        return payload;
     }
 
     private void handleAdminSetAlgo(Message req, BufferedWriter writer) {
-        if (req.getPayload() != null) {
-            try {
-                JsonNode node = JsonUtil.readTree(JsonUtil.toJson(req.getPayload()));
-                if (node.has("algorithm")) {
-                    String algoStr = node.get("algorithm").asText();
-                    serverSelector.setAlgorithm(AlgorithmType.valueOf(algoStr.toUpperCase()));
-                }
-                if (node.has("weights")) {
-                    JsonNode weightsNode = node.get("weights");
-                    for (BackendServerInfo s : backendServers) {
-                        String idKey = String.valueOf(s.getServerId());
-                        if (weightsNode.has(idKey)) {
-                            s.setBaseWeight(weightsNode.get(idKey).asInt());
-                        }
+        try {
+            String updatedAlgo = applyAdminConfig(req.getPayload());
+            sendResponse(writer, Message.ok(MessageType.ADMIN_SET_ALGO, req.getRequestId(), Map.of(
+                    "algorithm", updatedAlgo
+            )));
+        } catch (Exception e) {
+            sendResponse(writer, Message.error(MessageType.ADMIN_SET_ALGO, req.getRequestId(), ErrorCode.BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    /**
+     * Applies algorithm and server weight updates received via ADMIN_SET_ALGO.
+     */
+    public String applyAdminConfig(Object payload) {
+        if (payload != null) {
+            JsonNode node = JsonUtil.readTree(JsonUtil.toJson(payload));
+            if (node.has("algorithm") && !node.get("algorithm").isNull()) {
+                String algoStr = node.get("algorithm").asText();
+                serverSelector.setAlgorithm(AlgorithmType.valueOf(algoStr.toUpperCase()));
+            }
+            if (node.has("weights") && !node.get("weights").isNull()) {
+                JsonNode weightsNode = node.get("weights");
+                for (BackendServerInfo s : backendServers) {
+                    String idKey = String.valueOf(s.getServerId());
+                    if (weightsNode.has(idKey)) {
+                        s.setBaseWeight(weightsNode.get(idKey).asInt());
                     }
                 }
-            } catch (Exception e) {
-                sendResponse(writer, Message.error(MessageType.ADMIN_SET_ALGO, req.getRequestId(), ErrorCode.BAD_REQUEST, e.getMessage()));
-                return;
             }
         }
-        sendResponse(writer, Message.ok(MessageType.ADMIN_SET_ALGO, req.getRequestId(), Map.of(
-                "algorithm", serverSelector.getAlgorithm().name()
-        )));
+        return serverSelector.getAlgorithm().name();
     }
 
     private void handleLogQuery(Message req, BufferedWriter writer) {

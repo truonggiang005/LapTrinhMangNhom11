@@ -357,10 +357,34 @@ public class ExamDao {
      */
     public ExamReadinessDto getExamReadiness(String examId, SyncPeerStateDao syncPeerStateDao, String localServerId)
             throws SQLException {
+        return getExamReadiness(examId, syncPeerStateDao, null, localServerId);
+    }
+
+    /**
+     * Checks replication readiness of an exam package across the 4 servers using live sync peer states when available.
+     */
+    public ExamReadinessDto getExamReadiness(String examId,
+                                             SyncPeerStateDao syncPeerStateDao,
+                                             Map<String, SyncPeerStatus> livePeerStates,
+                                             String localServerId)
+            throws SQLException {
         int totalServers = 4;
+        boolean existsLocally = false;
+        try (Connection conn = dbManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM exams WHERE id = ? LIMIT 1")) {
+            ps.setString(1, examId);
+            try (ResultSet rs = ps.executeQuery()) {
+                existsLocally = rs.next();
+            }
+        }
+
+        if (!existsLocally) {
+            return new ExamReadinessDto(examId, 0, totalServers, false, "Sẵn sàng 0/4 Server");
+        }
+
         int replicatedServers = 1; // Local server always has it if found locally
 
-        // Check if exam exists locally
+        // Check if exam exists in local sync_log
         String sql = "SELECT origin, seq FROM sync_log WHERE table_name = 'exams' AND record_id = ? LIMIT 1";
         String origin = null;
         Long seq = null;
@@ -376,21 +400,21 @@ public class ExamDao {
             }
         }
 
-        if (origin != null && seq != null && syncPeerStateDao != null) {
+        if (livePeerStates != null) {
+            boolean createdLocally = origin != null && seq != null && localServerId != null && localServerId.equals(origin);
+            for (SyncPeerStatus peer : livePeerStates.values()) {
+                if (!"ACTIVE".equalsIgnoreCase(peer.getStatus())) {
+                    continue;
+                }
+                if (!createdLocally || peer.getLastAckedSeq() >= seq || peer.getLastReceivedSeq() >= seq) {
+                    replicatedServers++;
+                }
+            }
+        } else if (origin != null && seq != null && syncPeerStateDao != null) {
             Map<String, SyncPeerStatus> peers = syncPeerStateDao.getAllPeerStates();
             for (SyncPeerStatus peer : peers.values()) {
                 if (peer.getLastAckedSeq() >= seq || peer.getLastReceivedSeq() >= seq) {
                     replicatedServers++;
-                }
-            }
-        } else {
-            // If exam was applied from another server, check if peers are synced
-            if (syncPeerStateDao != null) {
-                Map<String, SyncPeerStatus> peers = syncPeerStateDao.getAllPeerStates();
-                for (SyncPeerStatus peer : peers.values()) {
-                    if ("ACTIVE".equalsIgnoreCase(peer.getStatus())) {
-                        replicatedServers++;
-                    }
                 }
             }
         }

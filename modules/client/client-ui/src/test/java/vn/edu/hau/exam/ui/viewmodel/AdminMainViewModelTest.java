@@ -80,9 +80,45 @@ class AdminMainViewModelTest {
         assertTrue(row.up());
         assertEquals("Đang hoạt động", row.statusText());
 
+        Map<String, Object> downNode = Map.of(
+                "serverId", 2,
+                "host", "127.0.0.1",
+                "port", 9002,
+                "status", "DOWN",
+                "activeConnections", 0,
+                "baseWeight", 2,
+                "effectiveWeight", 0.0,
+                "clockSkewMs", 0,
+                "avgResponseTimeMs", 0.0
+        );
+        Map<String, Object> unknownNode = Map.of(
+                "serverId", 3,
+                "host", "127.0.0.1",
+                "port", 9003,
+                "status", "UNKNOWN",
+                "activeConnections", 0,
+                "baseWeight", 2,
+                "effectiveWeight", 2.0,
+                "clockSkewMs", 0,
+                "avgResponseTimeMs", 0.0
+        );
+        fakeService.adminStatusFuture = CompletableFuture.completedFuture(Map.of(
+                "algorithm", "WEIGHTED_LEAST_CONNECTIONS",
+                "activeSessions", 1,
+                "servers", List.of(serverNode, downNode, unknownNode)
+        ));
+        viewModel.refreshClusterStatus();
+        assertEquals(3, viewModel.getServerRows().size());
+        assertTrue(viewModel.getServerRows().get(0).up());
+        assertEquals("Đang hoạt động", viewModel.getServerRows().get(0).statusText());
+        assertFalse(viewModel.getServerRows().get(1).up());
+        assertEquals("Ngừng hoạt động", viewModel.getServerRows().get(1).statusText());
+        assertFalse(viewModel.getServerRows().get(2).up());
+        assertEquals("Ngừng hoạt động", viewModel.getServerRows().get(2).statusText());
+
         viewModel.applyAlgorithm(AdminMainViewModel.AlgorithmOption.ROUND_ROBIN);
         assertEquals("ROUND_ROBIN", fakeService.lastAppliedAlgorithm);
-        assertEquals(2, fakeService.adminStatusCalls);
+        assertEquals(3, fakeService.adminStatusCalls);
 
         AdminMainViewModel.DialogMessage info = findLastValue(
                 AdminMainViewModel.PROP_INFO_MESSAGE, AdminMainViewModel.DialogMessage.class);
