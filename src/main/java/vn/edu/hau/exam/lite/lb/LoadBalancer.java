@@ -109,19 +109,21 @@ public class LoadBalancer {
     }
 
     private String route(String line) {
+        String cmd;
         try {
             Message req = Json.parse(line);
-            if ("STATUS".equals(req.cmd)) {                     // LB tự trả lời, không chuyển tiếp
+            cmd = req.cmd == null ? "" : req.cmd;
+            if ("STATUS".equals(cmd)) {                         // LB tự trả lời, không chuyển tiếp
                 return Json.toLine(status());
             }
         } catch (IOException e) {
             return Json.toLine(Message.fail("Gói tin không đúng định dạng JSON"));
         }
-        return forward(line);
+        return forward(line, cmd);
     }
 
     /** Round Robin + failover: chọn server sống kế tiếp, chuyển nguyên dòng JSON cho nó. */
-    private String forward(String line) {
+    private String forward(String line, String cmd) {
         int n = backends.size();
         int start = Math.floorMod(next.getAndIncrement(), n);
         for (int i = 0; i < n; i++) {
@@ -132,7 +134,7 @@ public class LoadBalancer {
             try {
                 String resp = Net.requestRaw(b.node.host(), b.node.port(), line);
                 b.requests.incrementAndGet();
-                Log.info("LB", "-> " + b.node.id());
+                Log.info("LB", "Chuyển " + cmd + " -> " + b.node.id() + " (" + b.node.host() + ":" + b.node.port() + ")");
                 return resp;
             } catch (IOException e) {
                 b.alive = false;                                // server vừa chết -> thử server kế tiếp

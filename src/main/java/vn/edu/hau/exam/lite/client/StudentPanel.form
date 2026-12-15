@@ -78,7 +78,7 @@
                         <properties>
                           <foreground color="-10195331"/>
                           <horizontalAlignment value="0"/>
-                          <text value="Chọn cấu hình bài thi, hệ thống sẽ trộn câu hỏi ngẫu nhiên từ ngân hàng"/>
+                          <text value="Hệ thống sẽ bốc ngẫu nhiên câu hỏi từ ngân hàng theo cấu hình cố định"/>
                         </properties>
                       </component>
                       <component id="d2009" class="javax.swing.JLabel">
@@ -89,11 +89,14 @@
                           <text value="Số lượng câu hỏi:"/>
                         </properties>
                       </component>
-                      <component id="d2010" class="javax.swing.JComboBox" binding="countBox">
+                      <component id="d2010" class="javax.swing.JLabel" binding="lblFixedQuestions">
                         <constraints>
-                          <grid row="2" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="2" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                          <grid row="2" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
                         </constraints>
-                        <properties/>
+                        <properties>
+                          <font style="1"/>
+                          <text value="40 câu (cố định)"/>
+                        </properties>
                       </component>
                       <component id="d2011" class="javax.swing.JLabel">
                         <constraints>
@@ -103,11 +106,14 @@
                           <text value="Thời gian làm bài:"/>
                         </properties>
                       </component>
-                      <component id="d2012" class="javax.swing.JComboBox" binding="minuteBox">
+                      <component id="d2012" class="javax.swing.JLabel" binding="lblFixedDuration">
                         <constraints>
-                          <grid row="3" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="2" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                          <grid row="3" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
                         </constraints>
-                        <properties/>
+                        <properties>
+                          <font style="1"/>
+                          <text value="45 phút (cố định)"/>
+                        </properties>
                       </component>
                       <component id="d2013" class="javax.swing.JButton" binding="btnStart">
                         <constraints>
@@ -152,7 +158,7 @@
                             <constraints/>
                             <properties>
                               <font size="15" style="1"/>
-                              <text value="Thời gian còn lại: 05:00"/>
+                              <text value="Thời gian còn lại: 45:00"/>
                             </properties>
                           </component>
                           <component id="d3006" class="javax.swing.JButton" binding="btnSubmit">

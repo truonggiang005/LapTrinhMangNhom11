@@ -1,11 +1,8 @@
--- TÙY CHỌN: server tự tạo database + bảng + dữ liệu mẫu khi khởi động, nên KHÔNG bắt buộc chạy file này.
--- Dùng khi muốn tự tạo bằng tay trong MySQL Workbench.
 CREATE DATABASE IF NOT EXISTS exam_lite_db_1 CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS exam_lite_db_2 CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS exam_lite_db_3 CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS exam_lite_db_4 CHARACTER SET utf8mb4;
 
--- Các bảng giống hệt nhau ở cả 4 database (ví dụ với exam_lite_db_1):
 USE exam_lite_db_1;
 
 CREATE TABLE IF NOT EXISTS questions (
@@ -38,8 +35,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   detail_json  MEDIUMTEXT   NOT NULL
 ) CHARACTER SET utf8mb4;
 
--- Tài khoản mẫu (mật khẩu mặc định: 123456, lưu trực tiếp không băm)
 INSERT IGNORE INTO users (username, password, full_name, role) VALUES
-  ('gv1', '123456', 'Nguyễn Văn A (Giáo viên)', 'TEACHER'),
-  ('sv1', '123456', 'Trần Thị B (Sinh viên)', 'STUDENT'),
-  ('sv2', '123456', 'Lê Văn C (Sinh viên)', 'STUDENT');
+  ('gv1', '123456', 'Giáo Viên A', 'TEACHER'),
+  ('sv1', '123456', 'Lưu Trường Giang', 'STUDENT'),
+  ('sv2', '123456', 'Hoàng Mạnh Huy', 'STUDENT');

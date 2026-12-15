@@ -32,8 +32,10 @@ import vn.edu.hau.exam.lite.common.TokenUtil;
 import vn.edu.hau.exam.lite.common.User;
 
 /**
- * Server nghiệp vụ: nhận yêu cầu qua TCP Socket, kiểm tra đăng nhập & phân quyền (Giáo viên / Sinh viên),
- * xử lý CRUD câu hỏi, tổ chức làm bài & chấm điểm, và nhân bản dữ liệu sang 3 server còn lại.
+ * Server nghiệp vụ: nhận yêu cầu qua TCP Socket, kiểm tra đăng nhập & phân
+ * quyền (Giáo viên / Sinh viên),
+ * xử lý CRUD câu hỏi, tổ chức làm bài & chấm điểm, và nhân bản dữ liệu sang 3
+ * server còn lại.
  */
 public class NodeServer {
     private final NodeInfo self;
@@ -78,7 +80,10 @@ public class NodeServer {
         }
     }
 
-    /** Lúc mới bật: lấy dữ liệu câu hỏi & bài thi từ 1 server đang chạy để đồng bộ lại. */
+    /**
+     * Lúc mới bật: lấy dữ liệu câu hỏi & bài thi từ 1 server đang chạy để đồng bộ
+     * lại.
+     */
     private void catchUp() {
         for (NodeInfo p : peers) {
             try {
@@ -104,20 +109,31 @@ public class NodeServer {
         Log.info(self.id(), "Không có server nào đang chạy để bắt kịp, dùng dữ liệu hiện có.");
     }
 
-    // ------------------------------------------------------------------ xử lý kết nối
+    // ------------------------------------------------------------------ xử lý kết
+    // nối
     private void serve(Socket s) {
+        String remoteIp = s.getInetAddress() != null ? s.getInetAddress().getHostAddress() : "unknown";
         try (s;
-             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-             BufferedWriter out = new BufferedWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8))) {
+                BufferedReader in = new BufferedReader(
+                        new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                BufferedWriter out = new BufferedWriter(
+                        new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = in.readLine()) != null) {
                 Message resp;
                 try {
                     Message req = Json.parse(line);
+                    boolean showLog = !"PING".equals(req.cmd);
+                    if (showLog) {
+                        Log.info(self.id(), ">>> NHẬN REQUEST " + req.cmd
+                                + (req.replicated ? " [NHÂN BẢN]" : " từ " + describeCaller(req, remoteIp))
+                                + " (cổng " + self.port() + ")");
+                    }
                     resp = handle(req);
-                    if (!"PING".equals(req.cmd)) {
-                        Log.info(self.id(), req.cmd + (req.replicated ? " (nhân bản)" : "") + " -> "
-                                + (Boolean.TRUE.equals(resp.ok) ? "OK" : "LỖI: " + resp.error));
+                    if (showLog) {
+                        Log.info(self.id(), "<<< XỬ LÝ XONG " + req.cmd
+                                + (req.replicated ? " [NHÂN BẢN]" : "")
+                                + " -> " + (Boolean.TRUE.equals(resp.ok) ? "OK" : "LỖI: " + resp.error));
                     }
                 } catch (Exception e) {
                     resp = Message.fail("Lỗi xử lý: " + e.getMessage());
@@ -130,6 +146,17 @@ public class NodeServer {
         } catch (IOException ignored) {
             // client ngắt kết nối
         }
+    }
+
+    private String describeCaller(Message req, String remoteIp) {
+        if (!isBlank(req.username)) {
+            return "user=" + req.username + " (" + remoteIp + ")";
+        }
+        TokenUtil.Claims claims = TokenUtil.verify(req.token, Config.authSecret());
+        if (claims != null) {
+            return "user=" + claims.username() + " (" + remoteIp + ")";
+        }
+        return remoteIp;
     }
 
     private Message handle(Message req) throws Exception {
@@ -254,16 +281,17 @@ public class NodeServer {
         return u;
     }
 
-    // ------------------------------------------------------------------ làm bài & chấm điểm (Sinh viên)
+    private static final int FIXED_EXAM_QUESTION_COUNT = 40;
+
+    // ------------------------------------------------------------------ làm bài &
+    // chấm điểm (Sinh viên)
     private Message startExam(Message req) throws SQLException {
         List<Question> all = questionDao.findAll();
         if (all.isEmpty()) {
             return Message.fail("Ngân hàng câu hỏi đang trống. Vui lòng chờ giáo viên thêm câu hỏi.");
         }
         Collections.shuffle(all);
-        int limit = (req.questionCount == null || req.questionCount <= 0)
-                ? all.size()
-                : Math.min(req.questionCount, all.size());
+        int limit = Math.min(FIXED_EXAM_QUESTION_COUNT, all.size());
         List<Question> exam = new ArrayList<>(limit);
         for (int i = 0; i < limit; i++) {
             Question src = all.get(i);
@@ -343,7 +371,8 @@ public class NodeServer {
         return r;
     }
 
-    // ------------------------------------------------------------------ CRUD câu hỏi (Giáo viên)
+    // ------------------------------------------------------------------ CRUD câu
+    // hỏi (Giáo viên)
     private Message add(Message req) throws Exception {
         Question q = req.question;
         String err = validate(q);
@@ -413,7 +442,8 @@ public class NodeServer {
         if (q == null) {
             return "Thiếu dữ liệu câu hỏi";
         }
-        if (isBlank(q.content) || isBlank(q.optionA) || isBlank(q.optionB) || isBlank(q.optionC) || isBlank(q.optionD)) {
+        if (isBlank(q.content) || isBlank(q.optionA) || isBlank(q.optionB) || isBlank(q.optionC)
+                || isBlank(q.optionD)) {
             return "Nội dung câu hỏi và 4 đáp án không được để trống";
         }
         if (q.correct == null || !q.correct.matches("[ABCD]")) {
@@ -426,7 +456,8 @@ public class NodeServer {
         return s == null || s.isBlank();
     }
 
-    // ------------------------------------------------------------------ nhân bản sang server khác
+    // ------------------------------------------------------------------ nhân bản
+    // sang server khác
     private String replicate(Message m) {
         m.replicated = true;
         m.internalKey = Config.authSecret();

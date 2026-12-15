@@ -118,14 +118,9 @@ public class ConsoleClient {
     }
 
     private static void takeExam(Scanner sc) throws Exception {
-        System.out.print("Số câu muốn làm (0 = tất cả): ");
-        int count = 5;
-        try {
-            count = Integer.parseInt(sc.nextLine().trim());
-        } catch (NumberFormatException ignored) { }
-
+        System.out.println("Bài thi cố định: 40 câu - 45 phút");
         Message start = authed("START_EXAM");
-        start.questionCount = count;
+        start.questionCount = 40;
         Message r = Net.request(host, port, start);
         print(r);
         if (!Boolean.TRUE.equals(r.ok) || r.questions == null) {

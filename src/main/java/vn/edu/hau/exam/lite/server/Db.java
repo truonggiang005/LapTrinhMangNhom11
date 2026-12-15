@@ -72,6 +72,7 @@ public class Db {
             if (firstUserSeed && countRows(st, "questions") == 0) {
                 seedSampleQuestions(c);
             }
+            SampleQuestions.seed(c);
         }
     }
 
@@ -87,11 +88,12 @@ public class Db {
             st.executeUpdate("UPDATE users SET password = '123456' "
                     + "WHERE password = '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92'");
         }
-        String sql = "INSERT IGNORE INTO users (username, password, full_name, role) VALUES (?,?,?,?)";
+        String sql = "INSERT INTO users (username, password, full_name, role) VALUES (?,?,?,?) "
+                + "ON DUPLICATE KEY UPDATE full_name = VALUES(full_name)";
         Object[][] rows = {
-                {"gv1", "123456", "Nguyễn Văn A (Giáo viên)", "TEACHER"},
-                {"sv1", "123456", "Trần Thị B (Sinh viên)", "STUDENT"},
-                {"sv2", "123456", "Lê Văn C (Sinh viên)", "STUDENT"}
+                {"gv1", "123456", "Giáo Viên A", "TEACHER"},
+                {"sv1", "123456", "Lưu Trường Giang", "STUDENT"},
+                {"sv2", "123456", "Hoàng Mạnh Huy", "STUDENT"}
         };
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (Object[] r : rows) {

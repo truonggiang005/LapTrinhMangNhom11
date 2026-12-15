@@ -20,7 +20,6 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -45,13 +44,15 @@ public class StudentPanel extends JPanel {
     private static final String CARD_SETUP = "SETUP";
     private static final String CARD_EXAM = "EXAM";
     private static final String CARD_RESULT = "RESULT";
+    private static final int FIXED_QUESTION_COUNT = 40;
+    private static final int FIXED_DURATION_MINUTES = 45;
 
     private final SwingClient app;
     private JPanel rootPanel;
     private JTabbedPane tabs;
     private JPanel examContainer;
-    private JComboBox<String> countBox;
-    private JComboBox<String> minuteBox;
+    private JLabel lblFixedQuestions;
+    private JLabel lblFixedDuration;
     private JButton btnStart;
     private JPanel examTopPanel;
     private JLabel lblProgress;
@@ -75,8 +76,6 @@ public class StudentPanel extends JPanel {
     private JButton btnViewHist;
     private JButton btnRefreshHist;
 
-    private final int[] countValues = {5, 10, 15, 20, 0};
-    private final int[] minuteValues = {1, 3, 5, 10, 15};
     private final ButtonGroup group = new ButtonGroup();
 
     private List<Question> examQuestions = new ArrayList<>();
@@ -103,13 +102,8 @@ public class StudentPanel extends JPanel {
         setLayout(new BorderLayout());
         add(rootPanel, BorderLayout.CENTER);
 
-        for (String item : new String[]{"5 câu", "10 câu", "15 câu", "20 câu", "Tất cả câu hỏi"}) {
-            countBox.addItem(item);
-        }
-        for (String item : new String[]{"1 phút", "3 phút", "5 phút", "10 phút", "15 phút"}) {
-            minuteBox.addItem(item);
-        }
-        minuteBox.setSelectedIndex(2); // mặc định 5 phút
+        lblFixedQuestions.setText(FIXED_QUESTION_COUNT + " câu (cố định)");
+        lblFixedDuration.setText(FIXED_DURATION_MINUTES + " phút (cố định)");
 
         examTopPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(220, 225, 232)),
@@ -175,8 +169,7 @@ public class StudentPanel extends JPanel {
     private void startExam() {
         btnStart.setEnabled(false);
         Message req = Message.request("START_EXAM");
-        req.questionCount = countValues[Math.max(0, countBox.getSelectedIndex())];
-        int minutes = minuteValues[Math.max(0, minuteBox.getSelectedIndex())];
+        req.questionCount = FIXED_QUESTION_COUNT;
 
         app.send(req, r -> {
             examQuestions = r.questions == null ? new ArrayList<>() : r.questions;
@@ -186,7 +179,7 @@ public class StudentPanel extends JPanel {
             }
             selectedAnswers.clear();
             buildNavigator();
-            totalSeconds = minutes * 60;
+            totalSeconds = FIXED_DURATION_MINUTES * 60;
             remainingSeconds = totalSeconds;
             submitting = false;
             btnSubmit.setEnabled(true);
@@ -420,18 +413,22 @@ public class StudentPanel extends JPanel {
         final JLabel label2 = new JLabel();
         label2.setForeground(new Color(-10195331));
         label2.setHorizontalAlignment(SwingConstants.CENTER);
-        label2.setText("Chọn cấu hình bài thi, hệ thống sẽ trộn câu hỏi ngẫu nhiên từ ngân hàng");
+        label2.setText("Hệ thống sẽ bốc ngẫu nhiên câu hỏi từ ngân hàng theo cấu hình cố định");
         panel2.add(label2, new GridConstraints(1, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JLabel label3 = new JLabel();
         label3.setText("Số lượng câu hỏi:");
         panel2.add(label3, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        countBox = new JComboBox<>();
-        panel2.add(countBox, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        lblFixedQuestions = new JLabel();
+        lblFixedQuestions.setFont(new Font(lblFixedQuestions.getFont().getName(), Font.BOLD, lblFixedQuestions.getFont().getSize()));
+        lblFixedQuestions.setText("40 câu (cố định)");
+        panel2.add(lblFixedQuestions, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JLabel label4 = new JLabel();
         label4.setText("Thời gian làm bài:");
         panel2.add(label4, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        minuteBox = new JComboBox<>();
-        panel2.add(minuteBox, new GridConstraints(3, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        lblFixedDuration = new JLabel();
+        lblFixedDuration.setFont(new Font(lblFixedDuration.getFont().getName(), Font.BOLD, lblFixedDuration.getFont().getSize()));
+        lblFixedDuration.setText("45 phút (cố định)");
+        panel2.add(lblFixedDuration, new GridConstraints(3, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         btnStart = new JButton();
         btnStart.setFont(new Font(btnStart.getFont().getName(), Font.BOLD, btnStart.getFont().getSize()));
         btnStart.setText("Bắt đầu làm bài");
@@ -453,7 +450,7 @@ public class StudentPanel extends JPanel {
         examTopPanel.add(panel4, BorderLayout.EAST);
         lblTimer = new JLabel();
         lblTimer.setFont(new Font(lblTimer.getFont().getName(), Font.BOLD, 15));
-        lblTimer.setText("Thời gian còn lại: 05:00");
+        lblTimer.setText("Thời gian còn lại: 45:00");
         panel4.add(lblTimer);
         btnSubmit = new JButton();
         btnSubmit.setFont(new Font(btnSubmit.getFont().getName(), Font.BOLD, btnSubmit.getFont().getSize()));
