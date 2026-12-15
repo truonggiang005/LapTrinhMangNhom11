@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form xmlns="http://www.intellij.com/uidesigner/form/" version="1" bind-to-class="vn.edu.hau.exam.lite.client.TeacherPanel">
+  <grid id="27dc6" binding="rootPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+    <constraints>
+      <xy x="20" y="20" width="840" height="520"/>
+    </constraints>
+    <properties/>
+    <border type="none"/>
+    <children>
+      <tabbedpane id="c1001" binding="tabs">
+        <constraints border-constraint="Center"/>
+        <properties/>
+        <border type="none"/>
+        <children>
+          <grid id="c1002" layout-manager="BorderLayout" hgap="0" vgap="0">
+            <constraints>
+              <tabbedpane title="Quản lý câu hỏi"/>
+            </constraints>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <scrollpane id="c1003">
+                <constraints border-constraint="Center"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="c1004" class="javax.swing.JTable" binding="qTable">
+                    <constraints/>
+                    <properties/>
+                  </component>
+                </children>
+              </scrollpane>
+              <grid id="c1005" layout-manager="FlowLayout" hgap="6" vgap="6" flow-align="0">
+                <constraints border-constraint="South"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="c1006" class="javax.swing.JButton" binding="btnAdd">
+                    <constraints/>
+                    <properties>
+                      <text value="Thêm"/>
+                    </properties>
+                  </component>
+                  <component id="c1007" class="javax.swing.JButton" binding="btnEdit">
+                    <constraints/>
+                    <properties>
+                      <text value="Sửa"/>
+                    </properties>
+                  </component>
+                  <component id="c1008" class="javax.swing.JButton" binding="btnDel">
+                    <constraints/>
+                    <properties>
+                      <text value="Xóa"/>
+                    </properties>
+                  </component>
+                  <component id="c1009" class="javax.swing.JButton" binding="btnRefreshQ">
+                    <constraints/>
+                    <properties>
+                      <text value="Làm mới"/>
+                    </properties>
+                  </component>
+                </children>
+              </grid>
+            </children>
+          </grid>
+          <grid id="c2001" layout-manager="BorderLayout" hgap="0" vgap="0">
+            <constraints>
+              <tabbedpane title="Kết quả làm bài của sinh viên"/>
+            </constraints>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <scrollpane id="c2002">
+                <constraints border-constraint="Center"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="c2003" class="javax.swing.JTable" binding="aTable">
+                    <constraints/>
+                    <properties/>
+                  </component>
+                </children>
+              </scrollpane>
+              <grid id="c2004" layout-manager="FlowLayout" hgap="6" vgap="6" flow-align="0">
+                <constraints border-constraint="South"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="c2005" class="javax.swing.JButton" binding="btnViewAttempt">
+                    <constraints/>
+                    <properties>
+                      <text value="Xem chi tiết bài làm"/>
+                    </properties>
+                  </component>
+                  <component id="c2006" class="javax.swing.JButton" binding="btnRefreshA">
+                    <constraints/>
+                    <properties>
+                      <text value="Làm mới"/>
+                    </properties>
+                  </component>
+                </children>
+              </grid>
+            </children>
+          </grid>
+        </children>
+      </tabbedpane>
+    </children>
+  </grid>
+</form>

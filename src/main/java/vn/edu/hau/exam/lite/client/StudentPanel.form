@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form xmlns="http://www.intellij.com/uidesigner/form/" version="1" bind-to-class="vn.edu.hau.exam.lite.client.StudentPanel">
+  <grid id="27dc6" binding="rootPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+    <constraints>
+      <xy x="20" y="20" width="900" height="540"/>
+    </constraints>
+    <properties/>
+    <border type="none"/>
+    <children>
+      <tabbedpane id="d1001" binding="tabs">
+        <constraints border-constraint="Center"/>
+        <properties/>
+        <border type="none"/>
+        <children>
+          <grid id="d1002" binding="examContainer" layout-manager="CardLayout" hgap="0" vgap="0">
+            <constraints>
+              <tabbedpane title="Làm bài thi"/>
+            </constraints>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <grid id="d2001" layout-manager="GridLayoutManager" row-count="3" column-count="3" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
+                <margin top="16" left="16" bottom="16" right="16"/>
+                <constraints>
+                  <card name="SETUP"/>
+                </constraints>
+                <properties>
+                  <background color="-722694"/>
+                </properties>
+                <border type="none"/>
+                <children>
+                  <vspacer id="d2002">
+                    <constraints>
+                      <grid row="0" column="1" row-span="1" col-span="1" vsize-policy="6" hsize-policy="1" anchor="0" fill="2" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                  </vspacer>
+                  <vspacer id="d2003">
+                    <constraints>
+                      <grid row="2" column="1" row-span="1" col-span="1" vsize-policy="6" hsize-policy="1" anchor="0" fill="2" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                  </vspacer>
+                  <hspacer id="d2004">
+                    <constraints>
+                      <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="1" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                  </hspacer>
+                  <hspacer id="d2005">
+                    <constraints>
+                      <grid row="1" column="2" row-span="1" col-span="1" vsize-policy="1" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                  </hspacer>
+                  <grid id="d2006" layout-manager="GridLayoutManager" row-count="5" column-count="2" same-size-horizontally="false" same-size-vertically="false" hgap="10" vgap="10">
+                    <margin top="24" left="30" bottom="24" right="30"/>
+                    <constraints>
+                      <grid row="1" column="1" row-span="1" col-span="1" vsize-policy="3" hsize-policy="3" anchor="0" fill="0" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                    <properties>
+                      <background color="-1"/>
+                    </properties>
+                    <border type="line">
+                      <color color="-2630168"/>
+                    </border>
+                    <children>
+                      <component id="d2007" class="javax.swing.JLabel">
+                        <constraints>
+                          <grid row="0" column="0" row-span="1" col-span="2" vsize-policy="0" hsize-policy="0" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font size="16" style="1"/>
+                          <horizontalAlignment value="0"/>
+                          <text value="TRANG LÀM BÀI THI TRẮC NGHIỆM"/>
+                        </properties>
+                      </component>
+                      <component id="d2008" class="javax.swing.JLabel">
+                        <constraints>
+                          <grid row="1" column="0" row-span="1" col-span="2" vsize-policy="0" hsize-policy="0" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <foreground color="-10195331"/>
+                          <horizontalAlignment value="0"/>
+                          <text value="Chọn cấu hình bài thi, hệ thống sẽ trộn câu hỏi ngẫu nhiên từ ngân hàng"/>
+                        </properties>
+                      </component>
+                      <component id="d2009" class="javax.swing.JLabel">
+                        <constraints>
+                          <grid row="2" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <text value="Số lượng câu hỏi:"/>
+                        </properties>
+                      </component>
+                      <component id="d2010" class="javax.swing.JComboBox" binding="countBox">
+                        <constraints>
+                          <grid row="2" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="2" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties/>
+                      </component>
+                      <component id="d2011" class="javax.swing.JLabel">
+                        <constraints>
+                          <grid row="3" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <text value="Thời gian làm bài:"/>
+                        </properties>
+                      </component>
+                      <component id="d2012" class="javax.swing.JComboBox" binding="minuteBox">
+                        <constraints>
+                          <grid row="3" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="2" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties/>
+                      </component>
+                      <component id="d2013" class="javax.swing.JButton" binding="btnStart">
+                        <constraints>
+                          <grid row="4" column="0" row-span="1" col-span="2" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font style="1"/>
+                          <text value="Bắt đầu làm bài"/>
+                        </properties>
+                      </component>
+                    </children>
+                  </grid>
+                </children>
+              </grid>
+              <grid id="d3001" layout-manager="BorderLayout" hgap="10" vgap="10">
+                <constraints>
+                  <card name="EXAM"/>
+                </constraints>
+                <properties/>
+                <border type="empty">
+                  <size top="10" left="10" bottom="10" right="10"/>
+                </border>
+                <children>
+                  <grid id="d3002" binding="examTopPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+                    <constraints border-constraint="North"/>
+                    <properties/>
+                    <border type="none"/>
+                    <children>
+                      <component id="d3003" class="javax.swing.JLabel" binding="lblProgress">
+                        <constraints border-constraint="West"/>
+                        <properties>
+                          <font size="13" style="1"/>
+                          <text value="Đã trả lời: 0 / 0 câu"/>
+                        </properties>
+                      </component>
+                      <grid id="d3004" layout-manager="FlowLayout" hgap="12" vgap="0" flow-align="2">
+                        <constraints border-constraint="East"/>
+                        <properties/>
+                        <border type="none"/>
+                        <children>
+                          <component id="d3005" class="javax.swing.JLabel" binding="lblTimer">
+                            <constraints/>
+                            <properties>
+                              <font size="15" style="1"/>
+                              <text value="Thời gian còn lại: 05:00"/>
+                            </properties>
+                          </component>
+                          <component id="d3006" class="javax.swing.JButton" binding="btnSubmit">
+                            <constraints/>
+                            <properties>
+                              <font style="1"/>
+                              <text value="Nộp bài"/>
+                            </properties>
+                          </component>
+                        </children>
+                      </grid>
+                    </children>
+                  </grid>
+                  <grid id="d3007" layout-manager="BorderLayout" hgap="0" vgap="0">
+                    <constraints border-constraint="West"/>
+                    <properties>
+                      <preferredSize width="175" height="0"/>
+                    </properties>
+                    <border type="etched" title="Danh sách câu hỏi"/>
+                    <children>
+                      <scrollpane id="d3008">
+                        <constraints border-constraint="Center"/>
+                        <properties/>
+                        <border type="none"/>
+                        <children>
+                          <grid id="d3009" layout-manager="BorderLayout" hgap="0" vgap="0">
+                            <constraints/>
+                            <properties/>
+                            <border type="none"/>
+                            <children>
+                              <grid id="d3010" binding="navGrid" layout-manager="BorderLayout" hgap="0" vgap="0">
+                                <constraints border-constraint="North"/>
+                                <properties/>
+                                <border type="none"/>
+                                <children/>
+                              </grid>
+                            </children>
+                          </grid>
+                        </children>
+                      </scrollpane>
+                    </children>
+                  </grid>
+                  <grid id="d3011" layout-manager="BorderLayout" hgap="0" vgap="0">
+                    <constraints border-constraint="Center"/>
+                    <properties/>
+                    <border type="line">
+                      <color color="-2301720"/>
+                    </border>
+                    <children>
+                      <grid id="d3012" layout-manager="BorderLayout" hgap="0" vgap="8">
+                        <constraints border-constraint="Center"/>
+                        <properties/>
+                        <border type="empty">
+                          <size top="8" left="10" bottom="8" right="10"/>
+                        </border>
+                        <children>
+                          <component id="d3013" class="javax.swing.JLabel" binding="lblQIndex">
+                            <constraints border-constraint="North"/>
+                            <properties>
+                              <font size="14" style="1"/>
+                              <text value="Câu 1"/>
+                            </properties>
+                          </component>
+                          <scrollpane id="d3014">
+                            <constraints border-constraint="Center"/>
+                            <properties/>
+                            <border type="none"/>
+                            <children>
+                              <component id="d3015" class="javax.swing.JTextArea" binding="txtContent">
+                                <constraints/>
+                                <properties>
+                                  <background color="-328451"/>
+                                  <editable value="false"/>
+                                  <font size="14"/>
+                                  <lineWrap value="true"/>
+                                  <rows value="4"/>
+                                  <wrapStyleWord value="true"/>
+                                </properties>
+                              </component>
+                            </children>
+                          </scrollpane>
+                          <grid id="d3016" layout-manager="GridLayoutManager" row-count="4" column-count="1" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="8">
+                            <margin top="8" left="4" bottom="8" right="4"/>
+                            <constraints border-constraint="South"/>
+                            <properties/>
+                            <border type="none"/>
+                            <children>
+                              <component id="d3017" class="javax.swing.JRadioButton" binding="optA">
+                                <constraints>
+                                  <grid row="0" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                                </constraints>
+                                <properties>
+                                  <text value="A."/>
+                                </properties>
+                              </component>
+                              <component id="d3018" class="javax.swing.JRadioButton" binding="optB">
+                                <constraints>
+                                  <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                                </constraints>
+                                <properties>
+                                  <text value="B."/>
+                                </properties>
+                              </component>
+                              <component id="d3019" class="javax.swing.JRadioButton" binding="optC">
+                                <constraints>
+                                  <grid row="2" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                                </constraints>
+                                <properties>
+                                  <text value="C."/>
+                                </properties>
+                              </component>
+                              <component id="d3020" class="javax.swing.JRadioButton" binding="optD">
+                                <constraints>
+                                  <grid row="3" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                                </constraints>
+                                <properties>
+                                  <text value="D."/>
+                                </properties>
+                              </component>
+                            </children>
+                          </grid>
+                        </children>
+                      </grid>
+                      <grid id="d3021" layout-manager="FlowLayout" hgap="12" vgap="6" flow-align="1">
+                        <constraints border-constraint="South"/>
+                        <properties/>
+                        <border type="none"/>
+                        <children>
+                          <component id="d3022" class="javax.swing.JButton" binding="btnPrev">
+                            <constraints/>
+                            <properties>
+                              <text value="← Câu trước"/>
+                            </properties>
+                          </component>
+                          <component id="d3023" class="javax.swing.JButton" binding="btnClear">
+                            <constraints/>
+                            <properties>
+                              <text value="Bỏ chọn câu này"/>
+                            </properties>
+                          </component>
+                          <component id="d3024" class="javax.swing.JButton" binding="btnNext">
+                            <constraints/>
+                            <properties>
+                              <text value="Câu tiếp →"/>
+                            </properties>
+                          </component>
+                        </children>
+                      </grid>
+                    </children>
+                  </grid>
+                </children>
+              </grid>
+              <grid id="d4001" layout-manager="BorderLayout" hgap="10" vgap="10">
+                <constraints>
+                  <card name="RESULT"/>
+                </constraints>
+                <properties/>
+                <border type="empty">
+                  <size top="14" left="14" bottom="14" right="14"/>
+                </border>
+                <children>
+                  <component id="d4002" class="javax.swing.JLabel" binding="lblResultSummary">
+                    <constraints border-constraint="North"/>
+                    <properties>
+                      <font size="16" style="1"/>
+                      <horizontalAlignment value="0"/>
+                      <text value="KẾT QUẢ"/>
+                    </properties>
+                  </component>
+                  <scrollpane id="d4003">
+                    <constraints border-constraint="Center"/>
+                    <properties/>
+                    <border type="none"/>
+                    <children>
+                      <component id="d4004" class="javax.swing.JTable" binding="resultTable">
+                        <constraints/>
+                        <properties/>
+                      </component>
+                    </children>
+                  </scrollpane>
+                  <grid id="d4005" layout-manager="FlowLayout" hgap="12" vgap="4" flow-align="1">
+                    <constraints border-constraint="South"/>
+                    <properties/>
+                    <border type="none"/>
+                    <children>
+                      <component id="d4006" class="javax.swing.JButton" binding="btnRetry">
+                        <constraints/>
+                        <properties>
+                          <text value="Làm bài mới"/>
+                        </properties>
+                      </component>
+                      <component id="d4007" class="javax.swing.JButton" binding="btnHist">
+                        <constraints/>
+                        <properties>
+                          <text value="Xem lịch sử làm bài"/>
+                        </properties>
+                      </component>
+                    </children>
+                  </grid>
+                </children>
+              </grid>
+            </children>
+          </grid>
+          <grid id="d5001" layout-manager="BorderLayout" hgap="0" vgap="0">
+            <constraints>
+              <tabbedpane title="Lịch sử làm bài"/>
+            </constraints>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <scrollpane id="d5002">
+                <constraints border-constraint="Center"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="d5003" class="javax.swing.JTable" binding="histTable">
+                    <constraints/>
+                    <properties/>
+                  </component>
+                </children>
+              </scrollpane>
+              <grid id="d5004" layout-manager="FlowLayout" hgap="6" vgap="6" flow-align="0">
+                <constraints border-constraint="South"/>
+                <properties/>
+                <border type="none"/>
+                <children>
+                  <component id="d5005" class="javax.swing.JButton" binding="btnViewHist">
+                    <constraints/>
+                    <properties>
+                      <text value="Xem chi tiết"/>
+                    </properties>
+                  </component>
+                  <component id="d5006" class="javax.swing.JButton" binding="btnRefreshHist">
+                    <constraints/>
+                    <properties>
+                      <text value="Làm mới"/>
+                    </properties>
+                  </component>
+                </children>
+              </grid>
+            </children>
+          </grid>
+        </children>
+      </tabbedpane>
+    </children>
+  </grid>
+</form>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form xmlns="http://www.intellij.com/uidesigner/form/" version="1" bind-to-class="vn.edu.hau.exam.lite.client.SwingClient">
+  <grid id="27dc6" binding="rootPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+    <constraints>
+      <xy x="20" y="20" width="900" height="560"/>
+    </constraints>
+    <properties/>
+    <border type="none"/>
+    <children>
+      <grid id="b1001" binding="topPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+        <constraints border-constraint="North"/>
+        <properties/>
+        <border type="none"/>
+        <children>
+          <grid id="b1002" layout-manager="FlowLayout" hgap="6" vgap="6" flow-align="0">
+            <constraints border-constraint="West"/>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <component id="b1003" class="javax.swing.JLabel">
+                <constraints/>
+                <properties>
+                  <text value="Kết nối tới:"/>
+                </properties>
+              </component>
+              <component id="b1004" class="javax.swing.JComboBox" binding="target">
+                <constraints/>
+                <properties/>
+              </component>
+              <component id="b1005" class="javax.swing.JButton" binding="btnCluster">
+                <constraints/>
+                <properties>
+                  <text value="Trạng thái cụm"/>
+                </properties>
+              </component>
+            </children>
+          </grid>
+          <grid id="b1006" layout-manager="FlowLayout" hgap="8" vgap="6" flow-align="2">
+            <constraints border-constraint="East"/>
+            <properties/>
+            <border type="none"/>
+            <children>
+              <component id="b1007" class="javax.swing.JLabel" binding="userBadge">
+                <constraints/>
+                <properties>
+                  <font style="1"/>
+                  <text value="Chưa đăng nhập"/>
+                </properties>
+              </component>
+              <component id="b1008" class="javax.swing.JButton" binding="btnLogout">
+                <constraints/>
+                <properties>
+                  <text value="Đăng xuất"/>
+                </properties>
+              </component>
+            </children>
+          </grid>
+        </children>
+      </grid>
+      <grid id="b1009" binding="mainCards" layout-manager="CardLayout" hgap="0" vgap="0">
+        <constraints border-constraint="Center"/>
+        <properties/>
+        <border type="none"/>
+        <children/>
+      </grid>
+      <grid id="b1010" binding="bottomPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+        <constraints border-constraint="South"/>
+        <properties/>
+        <border type="none"/>
+        <children>
+          <component id="b1011" class="javax.swing.JLabel" binding="status">
+            <constraints border-constraint="Center"/>
+            <properties>
+              <text value="Sẵn sàng - Vui lòng đăng nhập"/>
+            </properties>
+          </component>
+        </children>
+      </grid>
+    </children>
+  </grid>
+</form>
