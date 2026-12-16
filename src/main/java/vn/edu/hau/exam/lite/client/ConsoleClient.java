@@ -2,10 +2,12 @@ package vn.edu.hau.exam.lite.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 import vn.edu.hau.exam.lite.common.Attempt;
 import vn.edu.hau.exam.lite.common.Config;
 import vn.edu.hau.exam.lite.common.ExamAnswer;
+import vn.edu.hau.exam.lite.common.LoadBalancerStats;
 import vn.edu.hau.exam.lite.common.Message;
 import vn.edu.hau.exam.lite.common.Net;
 import vn.edu.hau.exam.lite.common.NodeStatus;
@@ -196,8 +198,25 @@ public class ConsoleClient {
 
     private static void status() throws Exception {
         Message r = Net.request(Config.get("lb.host"), Config.getInt("lb.port"), Message.request("STATUS"));
+        LoadBalancerStats st = r.lbStats;
+        if (st != null) {
+            System.out.printf(Locale.US,
+                    "=== LOAD BALANCER %s:%d | Thuật toán: %s ===%n"
+                            + "Cụm: %d/%d chạy | Tiếp theo: %s | Heartbeat: %dms (gần nhất: %.2fms) | Uptime: %ds%n"
+                            + "Thời gian LB: gần nhất %.2fms | TB %.2fms | Min %.2fms | Max %.2fms | Tổng: %d req (lỗi %d, failover %d)%n",
+                    st.host, st.port, st.algorithm,
+                    st.aliveServers, st.totalServers, st.nextServerId, st.heartbeatIntervalMs, st.lastHeartbeatDurationMs,
+                    st.uptimeMs / 1000,
+                    st.lastBalanceTimeMs, st.avgBalanceTimeMs, st.minBalanceTimeMs, st.maxBalanceTimeMs,
+                    st.totalRequests, st.failedRequests, st.failoverCount);
+        }
         for (NodeStatus n : r.cluster) {
-            System.out.printf("%s | cổng %d | %s | %d yêu cầu%n", n.id, n.port, n.alive ? "ĐANG CHẠY" : "TẮT", n.requests);
+            System.out.printf(Locale.US,
+                    "%-9s | cổng %d | %-9s | %4d yêu cầu | %6.2f%% (kỳ vọng %5.2f%%) | %s | %s%n",
+                    n.id, n.port, n.alive ? "ĐANG CHẠY" : "TẮT",
+                    n.requests, n.sharePercent, n.expectedSharePercent,
+                    n.transferStatus != null ? n.transferStatus : "-",
+                    n.role != null ? n.role : "-");
         }
     }
 

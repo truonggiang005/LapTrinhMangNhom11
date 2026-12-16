@@ -9,10 +9,11 @@ import java.util.List;
  *
  * Yêu cầu : cmd (+ token / internalKey / question / id / replicated / ...)
  * Phản hồi: ok, error, server, info (+ user / token / question / questions /
- * attempt / attempts / cluster)
+ * attempt / attempts / cluster / lbStats / lbTimeMs / lbRoutingMs)
  *
  * Các lệnh (cmd):
- * - Hệ thống: PING, SYNC_ALL, STATUS (chỉ Load Balancer hiểu)
+ * - Hệ thống: PING, SYNC_ALL, UPDATE_PEERS, STATUS, RESET_STATS, SET_NODES, CHECK_NODE
+ *   (STATUS, RESET_STATS, SET_NODES, CHECK_NODE chỉ Load Balancer hiểu)
  * - Đăng nhập: LOGIN
  * - Giáo viên: LIST, ADD, UPDATE, DELETE, ALL_ATTEMPTS
  * - Sinh viên: START_EXAM, SUBMIT_EXAM, MY_ATTEMPTS
@@ -33,6 +34,7 @@ public class Message {
     public List<ExamAnswer> answers; // dùng cho SUBMIT_EXAM
     public Integer durationSec; // dùng cho SUBMIT_EXAM (thời gian làm thực tế)
     public Attempt attempt; // dùng cho SAVE_ATTEMPT (nhân bản bài thi đã chấm)
+    public List<NodeConfig> nodes; // dùng cho SET_NODES / UPDATE_PEERS / CHECK_NODE
 
     // ----- phần phản hồi -----
     public Boolean ok;
@@ -42,7 +44,11 @@ public class Message {
     public User user; // thông tin tài khoản sau LOGIN
     public List<Question> questions; // kết quả LIST / START_EXAM / SYNC_ALL
     public List<Attempt> attempts; // kết quả MY_ATTEMPTS / ALL_ATTEMPTS / SYNC_ALL
-    public List<NodeStatus> cluster; // kết quả STATUS
+    public List<NodeStatus> cluster; // kết quả STATUS / RESET_STATS
+    public LoadBalancerStats lbStats; // thuộc tính & thống kê thời gian của Load Balancer
+    public Double lbTimeMs; // tổng thời gian cân bằng tải qua LB (ms)
+    public Double lbRoutingMs; // thời gian LB chọn server / định tuyến (ms)
+    public String lbServer; // định danh LB đã định tuyến gói tin
 
     public Message() {
     }

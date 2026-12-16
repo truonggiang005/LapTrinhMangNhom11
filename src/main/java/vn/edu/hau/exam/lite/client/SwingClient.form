@@ -30,7 +30,7 @@
               <component id="b1005" class="javax.swing.JButton" binding="btnCluster">
                 <constraints/>
                 <properties>
-                  <text value="Trạng thái cụm"/>
+                  <text value="Giám sát Load Balancer"/>
                 </properties>
               </component>
             </children>

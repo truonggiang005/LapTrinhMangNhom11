@@ -26,6 +26,7 @@ import vn.edu.hau.exam.lite.common.Json;
 import vn.edu.hau.exam.lite.common.Log;
 import vn.edu.hau.exam.lite.common.Message;
 import vn.edu.hau.exam.lite.common.Net;
+import vn.edu.hau.exam.lite.common.NodeConfig;
 import vn.edu.hau.exam.lite.common.NodeInfo;
 import vn.edu.hau.exam.lite.common.Question;
 import vn.edu.hau.exam.lite.common.TokenUtil;
@@ -39,7 +40,7 @@ import vn.edu.hau.exam.lite.common.User;
  */
 public class NodeServer {
     private final NodeInfo self;
-    private final List<NodeInfo> peers = new ArrayList<>();
+    private volatile List<NodeInfo> peers = new ArrayList<>();
     private final Db db;
     private final QuestionDao questionDao;
     private final UserDao userDao;
@@ -175,6 +176,13 @@ public class NodeServer {
             r.questions = questionDao.findAll();
             r.attempts = attemptDao.findAll();
             return r;
+        }
+        if ("UPDATE_PEERS".equals(cmd)) {
+            if (!Config.authSecret().equals(req.internalKey)) {
+                return Message.fail("Không có quyền cập nhật danh sách máy ngang hàng");
+            }
+            updatePeers(req.nodes);
+            return Message.ok();
         }
         if (req.replicated) {
             if (!Config.authSecret().equals(req.internalKey)) {
@@ -456,14 +464,37 @@ public class NodeServer {
         return s == null || s.isBlank();
     }
 
+    private void updatePeers(List<NodeConfig> nodes) {
+        if (nodes == null) {
+            return;
+        }
+        List<NodeInfo> nextPeers = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (NodeConfig nc : nodes) {
+            if (nc == null || nc.id == null || nc.id.isBlank() || nc.host == null || nc.host.isBlank() || nc.port <= 0) {
+                continue;
+            }
+            if (!self.id().equals(nc.id.trim())) {
+                NodeInfo ni = new NodeInfo(nc.index, nc.id.trim(), nc.host.trim(), nc.port,
+                        nc.dbName == null ? "" : nc.dbName.trim());
+                nextPeers.add(ni);
+                labels.add(ni.id() + "(" + ni.host() + ":" + ni.port() + ")");
+            }
+        }
+        this.peers = Collections.unmodifiableList(nextPeers);
+        Log.info(self.id(), "Đã cập nhật danh sách máy nhân bản (peers): "
+                + (labels.isEmpty() ? "(không có)" : String.join(", ", labels)));
+    }
+
     // ------------------------------------------------------------------ nhân bản
     // sang server khác
     private String replicate(Message m) {
         m.replicated = true;
         m.internalKey = Config.authSecret();
+        List<NodeInfo> peerSnapshot = this.peers;
         int success = 0;
         List<String> failed = new ArrayList<>();
-        for (NodeInfo p : peers) {
+        for (NodeInfo p : peerSnapshot) {
             try {
                 Message r = Net.request(p.host(), p.port(), m);
                 if (Boolean.TRUE.equals(r.ok)) {
@@ -475,7 +506,7 @@ public class NodeServer {
                 failed.add(p.id());
             }
         }
-        String info = "Đã nhân bản tới " + success + "/" + peers.size() + " server khác";
+        String info = "Đã nhân bản tới " + success + "/" + peerSnapshot.size() + " server khác";
         if (!failed.isEmpty()) {
             info += " (không phản hồi: " + String.join(", ", failed) + ")";
         }
